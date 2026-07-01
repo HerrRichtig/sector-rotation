@@ -1,0 +1,175 @@
+# A股板块资金流与动量分析系统 — 配置文件
+
+# ============================================
+# 数据采集配置
+# ============================================
+collector:
+  retry_times: 3
+  retry_backoff_base: 2
+  request_interval: 2.5
+  shenwan_cache_days: 7
+  timeout: 30
+
+# ============================================
+# 计算配置
+# ============================================
+engine:
+  min_history_days: 20
+  short_momentum_window: 5
+  medium_momentum_window: 20
+
+  # 技术指标参数
+  rsi:
+    period: 14
+  kdj:
+    n: 9
+    k_period: 3
+    d_period: 3
+  macd:
+    fast: 12
+    slow: 26
+    signal: 9
+
+  # 技术指标信号量化阈值
+  signals:
+    rsi_overbought: 70
+    rsi_oversold: 30
+    rsi_strong: 60
+    rsi_weak: 40
+    kdj_overbought: 80
+    kdj_oversold: 20
+    adx_strong: 25
+    adx_weak: 20
+    cci_overbought: 100
+    cci_oversold: -100
+
+  # 均线排列参数
+  ma_periods: [5, 10, 20, 60]
+
+  # 布林带参数
+  boll:
+    period: 20
+    std_multiplier: 2.0
+
+  # 量价信号
+  volume:
+    volume_ratio_window: 5
+    turnover_ma_window: 20
+    turnover_anomaly_threshold: 1.0
+
+  # 综合评分权重
+  weights:
+    capital_flow: 0.40
+    momentum: 0.35
+    volume_price: 0.25
+
+  capital_flow_weights:
+    main_net_inflow_rank: 0.40
+    consecutive_inflow_rank: 0.30
+    large_order_ratio_rank: 0.30
+
+  momentum_weights:
+    price_momentum: 0.55
+    tech_confirm: 0.45
+
+  price_momentum_weights:
+    short_rps: 0.35
+    medium_rps: 0.25
+    acceleration_rank: 0.40
+
+  tech_confirm_weights:
+    rsi_signal: 0.20
+    kdj_signal: 0.20
+    macd_signal: 0.20
+    adx_signal: 0.20
+    ma_signal: 0.20
+
+  volume_price_weights:
+    volume_ratio_rank: 0.40
+    coordination_norm: 0.30
+    turnover_anomaly_rank: 0.30
+
+# ============================================
+# 渲染配置
+# ============================================
+reporter:
+  output_dir: reports
+  template_dir: src/templates
+  template_file: report.html
+  echarts_cdn: https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js
+  local_echarts: src/templates/echarts.min.js
+  max_report_keep: 90
+  auto_open_browser: true
+
+# ============================================
+# 调度配置
+# ============================================
+schedule:
+  summer_cest: "09:30"
+  winter_cet: "08:30"
+  workdays_only: true
+
+# ============================================
+# 概念板块追踪清单（60个）
+# ============================================
+concept_sectors:
+  - 人工智能
+  - AIGC概念
+  - ChatGPT概念
+  - AI芯片
+  - AI手机
+  - AI PC
+  - AI眼镜
+  - AI智能体
+  - AI语料
+  - 东数西算(算力)
+  - 算力租赁
+  - 数据中心(AIDC)
+  - 液冷服务器
+  - 共封装光学(CPO)
+  - 光模块
+  - 存储芯片
+  - 先进封装
+  - 玻璃基板
+  - 芯片概念
+  - 半导体概念
+  - 光刻胶
+  - 光刻机
+  - 信创
+  - 国产软件
+  - 网络安全
+  - 人形机器人
+  - 机器人概念
+  - 减速器
+  - 机器视觉
+  - 传感器
+  - 工业母机
+  - 新型工业化
+  - 专精特新
+  - 一体化压铸
+  - 工业互联网
+  - 黄金概念
+  - 稀土永磁
+  - 小金属概念
+  - 页岩气
+  - 氟化工概念
+  - PVDF概念
+  - 有机硅概念
+  - 丙烯酸
+  - 环氧丙烷
+  - 碳纤维
+  - 低空经济
+  - 商业航天
+  - 无人机
+  - 卫星导航
+  - 北斗导航
+  - 新型城镇化
+  - 乡村振兴
+  - 雄安新区
+  - 一带一路
+  - 国企改革
+  - 创新药
+  - 中药概念
+  - 养老概念
+  - 白酒概念
+  - 高股息精选

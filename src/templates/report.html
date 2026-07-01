@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股板块资金流与动量分析 — {{ date }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+/* =========================================================
+   Design System — Artisanal Financial Chronicle
+   奢华编辑风格: 暖炭基底 · 古铜金 accent · 精工质感
+   ========================================================= */
+:root {
+  /* 12pt Spacing Scale — 更从容的呼吸感 */
+  --s-0:   0;
+  --s-4:   4px;
+  --s-8:   8px;
+  --s-12:  12px;
+  --s-16:  16px;
+  --s-20:  20px;
+  --s-24:  24px;
+  --s-32:  32px;
+  --s-40:  40px;
+  --s-48:  48px;
+  --s-56:  56px;
+  --s-64:  64px;
+  --s-80:  80px;
+  --s-96:  96px;
+
+  /* Warm Dark Palette — 暖炭基底 */
+  --bg-deep:     #0a0d14;
+  --bg-body:     #0f1219;
+  --bg-card:     rgba(22, 26, 38, 0.85);
+  --bg-card-2:   rgba(18, 22, 33, 0.90);
+  --bg-elevated: rgba(28, 33, 48, 0.78);
+  --border-subtle: rgba(180, 160, 130, 0.12);
+  --border-card:  rgba(180, 160, 130, 0.18);
+  --border-emphasis: rgba(201, 168, 76, 0.30);
+
+  /* Text — 暖象牙白系 */
+  --text-primary:   #f0e9d8;
+  --text-secondary: #c4b99a;
+  --text-muted:     #8a8070;
+  --text-dim:       #5e584c;
+
+  /* Semantic Colors — 克制的涨跌色 */
+  --red:       #d4695a;
+  --red-soft:  #e0887a;
+  --green:     #6a9b7a;
+  --green-soft:#8ab89a;
+  --amber:     #c4943a;
+  --orange:    #d4894a;
+  --blue:      #5a9ea8;
+  --purple:    #9a8ab8;
+  --purple-soft: #b8a8d4;
+  --gold:      #c9a84c;
+  --gold-light:#d4b96a;
+  --gold-dim:  #8a7238;
+
+  /* Typography Scale — Playfair Display + 系统体 */
+  --font-display: 'Playfair Display', 'Noto Serif SC', 'SimSun', 'STSong', serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --text-xs:   0.78em;
+  --text-sm:   0.85em;
+  --text-base: 0.94em;
+  --text-md:   1.00em;
+  --text-lg:   1.18em;
+  --text-xl:   1.50em;
+  --text-2xl:  clamp(1.8em, 3.5vw, 2.4em);
+  --text-3xl:  clamp(2.2em, 4vw, 3.0em);
+
+  /* Radii — 微圆角 */
+  --r-sm:   6px;
+  --r-md:   10px;
+  --r-lg:   14px;
+  --r-xl:   18px;
+
+  /* Shadows — 精工层级 */
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.5), 0 1px 2px rgba(0,0,0,0.35);
+  --shadow-elevated: 0 4px 20px rgba(0,0,0,0.55), 0 1px 4px rgba(0,0,0,0.35);
+  --shadow-modal: 0 24px 72px rgba(0,0,0,0.65);
+  --shadow-gold: 0 1px 8px rgba(201,168,76,0.08);
+
+  /* Transitions */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 200ms;
+  --normal: 300ms;
+  --slow: 500ms;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; overflow-y: auto; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-body);
+  color: var(--text-secondary);
+  line-height: 1.65;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  position: relative;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+  opacity: 0.6;
+  pointer-events: none;
+  z-index: 0;
+}
+
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-deep); }
+::-webkit-scrollbar-thumb { background: #2d3338; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #3d4348; }
+* { scrollbar-width: thin; scrollbar-color: #2d3338 var(--bg-deep); }
+
+/* ============================================
+   Page Dots — 细金线指示器
+   ============================================ */
+.page-dots {
+  position: fixed; right: var(--s-20); top: 50%; transform: translateY(-50%);
+  z-index: 1000; display: flex; flex-direction: column; gap: var(--s-12);
+}
+.page-dot {
+  width: 6px; height: 22px; border-radius: 3px;
+  background: rgba(180,160,130,0.18); cursor: pointer;
+  transition: background var(--fast) var(--ease), height var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.page-dot.active { background: var(--gold); height: 32px; box-shadow: 0 0 8px rgba(201,168,76,0.3); }
+.page-dot:hover { background: rgba(201,168,76,0.4); }
+
+@media (max-width: 768px) { .page-dots { right: var(--s-8); gap: var(--s-8); } .page-dot { width: 4px; height: 16px; } .page-dot.active { height: 24px; } }
+
+/* ============================================
+   Panels — 从容的纵向节律
+   ============================================ */
+.snap-panel {
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--s-80) var(--s-32);
+  min-height: auto;
+  position: relative;
+  z-index: 1;
+}
+.snap-panel:last-child { align-items: flex-start; padding: var(--s-80) var(--s-32) var(--s-64); }
+
+.panel-inner { width: 100%; max-width: 1340px; }
+
+/* ============================================
+   Section Typography — 编辑层级
+   ============================================ */
+.section-eyebrow {
+  font-family: var(--font-display);
+  font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 3px;
+  color: var(--gold); margin-bottom: var(--s-12); font-weight: 600;
+}
+.section-headline {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.2px;
+  color: var(--text-primary); margin-bottom: var(--s-12); line-height: 1.15;
+}
+.section-subhead {
+  font-size: var(--text-base); color: var(--text-dim);
+  max-width: 680px; margin-bottom: var(--s-48); line-height: 1.7;
+}
+
+/* ============================================
+   Gold Divider — 精金分割线
+   ============================================ */
+.gold-divider {
+  width: 48px; height: 2px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-dim), transparent);
+  margin-bottom: var(--s-32);
+}
+
+/* ============================================
+   Summary Cards — 质感卡片
+   ============================================ */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--s-20); width: 100%;
+}
+.card {
+  background: var(--bg-card);
+  border-radius: var(--r-xl); padding: var(--s-16) var(--s-20);
+  border: 1px solid var(--border-card);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-card), var(--shadow-gold);
+  transition: border-color var(--normal) var(--ease), transform var(--normal) var(--ease-out), box-shadow var(--normal) var(--ease);
+}
+.card:hover {
+  border-color: var(--border-emphasis);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-elevated), 0 1px 12px rgba(201,168,76,0.06);
+}
+.card h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-xs); color: var(--gold);
+  margin-bottom: var(--s-12); text-transform: uppercase;
+  letter-spacing: 2px; font-weight: 600;
+}
+
+/* ============================================
+   Badges — 紧凑徽章
+   ============================================ */
+.badge { display: inline-block; padding: 2px 10px; border-radius: var(--r-sm); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.3px; }
+.badge-up { background: rgba(212,105,90,0.14); color: var(--red-soft); }
+.badge-down { background: rgba(106,155,122,0.14); color: var(--green-soft); }
+.badge-neutral { background: rgba(138,128,112,0.14); color: var(--text-muted); }
+.badge-concept { background: rgba(154,138,184,0.14); color: var(--purple-soft); }
+.badge-industry { background: rgba(90,158,168,0.12); color: var(--blue); }
+
+/* ============================================
+   Rank Lists — 排名列表
+   ============================================ */
+.rank-list { list-style: none; }
+.rank-list li {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: var(--s-12);
+  padding: var(--s-6) var(--s-2);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+.rank-list li:last-child { border-bottom: none; }
+.rank-num {
+  width: 22px; height: 22px; border-radius: var(--r-sm);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.75em; font-weight: 700; margin-right: var(--s-6);
+}
+.rank-num.gold { background: linear-gradient(135deg, #c9a84c, #8a7238); color: #1a1f2e; }
+.rank-num.silver { background: linear-gradient(135deg, #8a8070, #5e584c); color: #f0e9d8; }
+.rank-num.bronze { background: linear-gradient(135deg, #8a5a3a, #5a3a28); color: #f0e9d8; }
+
+/* ============================================
+   Charts — 尊贵图表容器
+   ============================================ */
+.chart-wrap {
+  width: 100%;
+  background: var(--bg-card-2);
+  border-radius: var(--r-lg); padding: var(--s-24);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+.chart-wrap .chart { width: 100%; height: min(480px, 55vh); }
+
+/* ============================================
+   Note Cards — 注释面板
+   ============================================ */
+.note-card {
+  background: var(--bg-elevated);
+  border-radius: var(--r-md); padding: var(--s-24);
+  border: 1px solid var(--border-subtle);
+  margin-top: var(--s-20); font-size: var(--text-base);
+  color: var(--text-muted); line-height: 1.78;
+  box-shadow: var(--shadow-card);
+  overflow-wrap: break-word; word-break: break-word;
+}
+.note-card b { color: var(--text-primary); font-weight: 600; }
+.note-card .note-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xs); color: var(--gold);
+  text-transform: uppercase; letter-spacing: 1.6px;
+  margin-bottom: var(--s-10); font-weight: 700;
+}
+
+/* ============================================
+   Split Layout
+   ============================================ */
+.split-layout {
+  display: flex; gap: var(--s-28); align-items: flex-start;
+  width: 100%;
+}
+.split-left { flex: 1 1 65%; min-width: 0; }
+
+.split-right { flex: 0 0 420px; width: 420px; }
+.split-right .note-card { margin-top: 0; max-height: min(480px, 55vh); overflow-y: auto; }
+.split-right .chart-wrap { margin-bottom: var(--s-20); }
+.split-right .bt-mini-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+@media (max-width: 960px) {
+  .split-layout { flex-direction: column; }
+  .split-right { flex: 0 0 auto; width: 100%; }
+}
+
+/* ============================================
+   Mini Cards — KPI 卡片
+   ============================================ */
+.bt-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  gap: var(--s-12); margin-bottom: var(--s-28);
+}
+.bt-mini-card {
+  background: var(--bg-card);
+  border-radius: var(--r-md); padding: var(--s-14) var(--s-18);
+  border: 1px solid var(--border-card);
+  text-align: center;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--fast) var(--ease);
+}
+.bt-mini-card:hover { border-color: var(--border-emphasis); }
+.bt-mini-card .bt-label {
+  font-family: var(--font-display);
+  font-size: var(--text-sm); color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: var(--s-8);
+  font-weight: 600;
+}
+.bt-mini-card .bt-value { font-size: var(--text-xl); font-weight: 700; line-height: 1.2; }
+.bt-mini-card .bt-sub { font-size: var(--text-xs); color: var(--text-dim); margin-top: var(--s-6); }
+
+/* Holdings table */
+.st-holdings-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-top: var(--s-10); table-layout: fixed; }
+.st-holdings-table th {
+  text-align: left; color: var(--text-dim); padding: var(--s-10) var(--s-8);
+  border-bottom: 1px solid rgba(180,160,130,0.15); font-weight: 600; font-size: var(--text-sm);
+  font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.8px;
+}
+.st-holdings-table th:nth-child(1) { width: 24%; }
+.st-holdings-table th:nth-child(2) { width: 14%; }
+.st-holdings-table th:nth-child(3) { width: 28%; }
+.st-holdings-table th:nth-child(4) { width: 14%; }
+.st-holdings-table th:nth-child(5) { width: 14%; }
+.st-holdings-table td { padding: var(--s-10) var(--s-8); color: var(--text-secondary); border-bottom: 1px solid var(--border-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-holding-row.clickable { cursor: pointer; transition: background var(--fast) var(--ease); }
+.st-holding-row.clickable:hover { background: rgba(201,168,76,0.05); }
+
+/* Toggle buttons */
+.bt-toggle {
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm); padding: var(--s-6) var(--s-14); color: var(--text-muted);
+  cursor: pointer; font-size: var(--text-sm); font-weight: 600; letter-spacing: 0.5px;
+  font-family: var(--font-display); text-transform: uppercase;
+  transition: all var(--fast) var(--ease);
+}
+.bt-toggle.active { background: var(--gold); color: #1a1f2e; border-color: var(--gold); }
+.bt-toggle:not(.active):hover { border-color: var(--gold-dim); color: var(--text-secondary); }
+
+/* ============================================
+   Table — 精工数据表
+   ============================================ */
+.table-section { width: 100%; }
+.table-section .tab-wrap {
+  overflow-x: auto; max-height: 65vh; overflow-y: auto;
+  border-radius: var(--r-lg); border: 1px solid var(--border-card);
+  background: var(--bg-card-2);
+  box-shadow: var(--shadow-card);
+}
+table { width: 100%; border-collapse: collapse; font-size: var(--text-base); }
+th {
+  background: var(--bg-deep); padding: var(--s-14) var(--s-10);
+  text-align: left; color: var(--text-muted); font-weight: 600;
+  cursor: pointer; user-select: none; white-space: nowrap;
+  position: sticky; top: 0; z-index: 2;
+  border-bottom: 2px solid rgba(180,160,130,0.15);
+  font-family: var(--font-display); font-size: var(--text-sm); letter-spacing: 0.5px; text-transform: uppercase;
+}
+th:hover { color: var(--gold); }
+td { padding: var(--s-14) var(--s-10); border-bottom: 1px solid var(--border-subtle); white-space: nowrap; vertical-align: middle; }
+
+tr.sector-row { cursor: pointer; transition: background var(--fast) var(--ease); }
+tr.sector-row:hover { background: rgba(201,168,76,0.03); }
+tr.sector-row td:first-child::before {
+  content: '\25B6'; font-size: 0.6em; margin-right: var(--s-8);
+  color: var(--text-dim); display: inline-block;
+  transition: transform var(--normal) var(--ease);
+}
+tr.sector-row.expanded td:first-child::before { transform: rotate(90deg); color: var(--gold); }
+tr.sector-row.expanded td { background: rgba(201,168,76,0.04); }
+
+tr.detail-row { display: none; }
+tr.detail-row.show { display: table-row; animation: detailSlide 0.35s var(--ease-out); }
+tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
+
+@keyframes detailSlide {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.detail-panel {
+  background: linear-gradient(135deg, #121620, #161b24);
+  border-left: 3px solid var(--gold);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  padding: var(--s-28); font-size: var(--text-base); line-height: 1.85;
+  box-shadow: inset 0 0 40px rgba(201,168,76,0.015);
+}
+
+.detail-outlook {
+  padding: var(--s-8) var(--s-24); border-radius: var(--s-24); margin-bottom: var(--s-20);
+  display: inline-flex; align-items: center; gap: var(--s-8);
+  font-weight: 700; font-size: var(--text-md); letter-spacing: 0.3px;
+}
+.detail-outlook.up { background: rgba(212,105,90,0.14); color: var(--red-soft); border: 1px solid rgba(212,105,90,0.20); }
+.detail-outlook.neutral { background: rgba(138,128,112,0.10); color: var(--text-muted); border: 1px solid rgba(138,128,112,0.16); }
+.detail-outlook.down { background: rgba(106,155,122,0.14); color: var(--green-soft); border: 1px solid rgba(106,155,122,0.20); }
+
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-28); }
+.detail-grid h4 {
+  color: var(--text-primary); font-size: var(--text-base); margin-bottom: var(--s-10);
+  padding-bottom: var(--s-10); border-bottom: 1px solid rgba(180,160,130,0.15);
+  display: flex; align-items: center; gap: var(--s-8);
+  font-family: var(--font-display); letter-spacing: 0.3px;
+}
+.detail-grid h4::before { font-size: 1.1em; }
+.detail-grid h4:first-child::before { content: '\1F4CA'; }
+.detail-grid h4:nth-child(2)::before { content: '\1F3AF'; }
+
+.detail-breakdown { color: var(--text-muted); font-size: var(--text-sm); }
+.detail-breakdown b { color: var(--text-secondary); }
+
+.detail-reasons { list-style: none; padding: 0; margin: 0; }
+.detail-reasons li {
+  padding: var(--s-8) var(--s-14); margin: var(--s-4) 0;
+  font-size: var(--text-base); border-radius: var(--r-sm);
+  background: var(--bg-elevated);
+}
+.detail-reasons li::before { margin-right: var(--s-8); font-weight: bold; font-size: 1.1em; }
+.detail-reasons .reason-positive::before { content: '\2714'; color: var(--red); }
+.detail-reasons .reason-negative::before { content: '\2718'; color: var(--green); }
+
+.leader-header {
+  color: var(--text-primary); font-size: var(--text-base);
+  margin-bottom: var(--s-10); display: flex; align-items: center; gap: var(--s-8);
+  font-family: var(--font-display); letter-spacing: 0.3px;
+}
+.leader-header::before { content: '\1F451'; font-size: 1.1em; }
+.leader-card {
+  background: linear-gradient(135deg, #1a2028, #1e2630);
+  border: 1px solid rgba(180,160,130,0.15); border-radius: var(--r-md);
+  padding: var(--s-14) var(--s-18); min-width: 160px;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.leader-card:hover { border-color: var(--gold); box-shadow: 0 0 20px rgba(201,168,76,0.12); }
+.leader-name { color: var(--text-primary); font-weight: 600; font-size: var(--text-base); }
+.leader-meta { font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--s-6); }
+.leader-chg-up { color: var(--red); }
+.leader-chg-down { color: var(--green); }
+
+.num-up { color: var(--red); font-weight: 600; }
+.num-down { color: var(--green); font-weight: 600; }
+
+/* ============================================
+   Anomaly Strip
+   ============================================ */
+.anomaly-strip {
+  margin-top: var(--s-28); padding: var(--s-14) var(--s-24);
+  background: rgba(196,148,58,0.06);
+  border: 1px solid rgba(196,148,58,0.16);
+  border-radius: var(--r-md);
+  display: flex; align-items: flex-start; gap: var(--s-12);
+  font-size: var(--text-sm);
+}
+.anomaly-label {
+  color: var(--amber); font-weight: 700; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: 1.2px; font-size: var(--text-xs);
+  padding-top: 2px;
+  font-family: var(--font-display);
+}
+
+/* ============================================
+   Score Breakdown (得分由来)
+   ============================================ */
+.sb-section {
+  background: var(--bg-elevated);
+  border-radius: var(--r-sm); padding: var(--s-14) var(--s-18);
+  margin-bottom: var(--s-10);
+  border: 1px solid var(--border-subtle);
+}
+.sb-section-title {
+  font-size: var(--text-xs); color: var(--gold);
+  text-transform: uppercase; letter-spacing: 1.2px;
+  margin-bottom: var(--s-10); font-weight: 600;
+  padding-bottom: var(--s-10); border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-display);
+}
+.sb-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: var(--s-6) 0; font-size: var(--text-base);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sb-row:last-child { border-bottom: none; }
+.sb-label { color: var(--text-muted); }
+.sb-val { color: var(--text-primary); font-weight: 600; }
+
+/* ============================================
+   Hero Metric
+   ============================================ */
+.hero-metric {
+  display: inline-flex; align-items: baseline;
+  padding: 1px 8px; border-radius: var(--r-sm);
+  font-weight: 700; font-size: var(--text-sm);
+}
+.hero-metric.scoring-high { background: rgba(212,105,90,0.10); color: var(--red-soft); border: 1px solid rgba(212,105,90,0.18); }
+.hero-metric.scoring-mid  { background: rgba(212,137,74,0.10); color: var(--orange); border: 1px solid rgba(212,137,74,0.18); }
+
+/* ============================================
+   Misc Components
+   ============================================ */
+.signal-group {
+  padding: var(--s-8) var(--s-12); margin: var(--s-8) 0;
+  background: var(--bg-card-2); border-radius: var(--r-sm);
+  display: flex; align-items: center; gap: var(--s-8);
+  border: 1px solid var(--border-subtle);
+}
+.signal-icon { font-size: 1.1em; width: 20px; text-align: center; }
+.signal-label { font-weight: 600; font-size: var(--text-sm); min-width: 64px; }
+.signal-none { color: var(--text-dim); font-size: var(--text-sm); }
+
+.alert { padding: var(--s-4) var(--s-10); border-radius: var(--r-sm); font-size: var(--text-xs); }
+.alert-warn { background: rgba(196,148,58,0.12); color: var(--amber); }
+.alert-danger { background: rgba(212,105,90,0.12); color: var(--red); }
+.alert-info { background: rgba(90,158,168,0.12); color: var(--blue); }
+
+.tags { display: flex; flex-wrap: wrap; gap: var(--s-8); }
+.tag { padding: var(--s-4) var(--s-14); border-radius: var(--s-24); font-size: var(--text-xs); background: var(--bg-elevated); color: var(--text-secondary); }
+
+/* ============================================
+   Search Bar
+   ============================================ */
+.search-bar {
+  margin-bottom: var(--s-20); padding: var(--s-18) var(--s-24);
+  background: var(--bg-card); border-radius: var(--r-md);
+  border: 1px solid var(--border-card);
+  display: flex; align-items: center; gap: var(--s-14); flex-wrap: wrap;
+}
+.search-bar input {
+  flex: 1; min-width: 240px;
+  background: var(--bg-deep); border: 1px solid rgba(180,160,130,0.2); border-radius: var(--r-sm);
+  padding: var(--s-12) var(--s-18); color: var(--text-secondary);
+  font-size: var(--text-base); outline: none;
+  transition: border-color var(--fast) var(--ease);
+}
+.search-bar input:focus { border-color: var(--gold); }
+.search-bar button {
+  background: rgba(180,160,130,0.12); border: none; border-radius: var(--r-sm);
+  padding: var(--s-12) var(--s-18); color: var(--text-secondary);
+  cursor: pointer; font-size: var(--text-sm);
+  transition: background var(--fast) var(--ease);
+}
+.search-bar button:hover { background: rgba(180,160,130,0.22); }
+.search-hint { font-size: var(--text-xs); color: var(--text-dim); }
+
+/* ============================================
+   Footer
+   ============================================ */
+.footer {
+  text-align: center; padding: var(--s-64) var(--s-32);
+  color: var(--text-dim); font-size: var(--text-xs);
+  border-top: 1px solid var(--border-subtle); margin-top: var(--s-64);
+  font-family: var(--font-display); letter-spacing: 1px; text-transform: uppercase;
+}
+
+/* ============================================
+   Interactivity
+   ============================================ */
+.clickable { cursor: pointer; transition: color var(--fast) var(--ease), background var(--fast) var(--ease); }
+.clickable:hover { color: var(--gold) !important; }
+.hero-rank-item {
+  cursor: pointer; transition: background var(--fast) var(--ease);
+  border-radius: var(--r-sm); padding: var(--s-4) var(--s-8); margin: -4px -8px;
+}
+.hero-rank-item:hover { background: rgba(201,168,76,0.06); }
+
+/* ============================================
+   Modal — 精工弹窗
+   ============================================ */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.72); backdrop-filter: blur(8px);
+  z-index: 9999; justify-content: center; align-items: center;
+}
+.modal-overlay.show { display: flex; }
+.modal-card {
+  background: #161b24; border-radius: var(--r-xl); border: 1px solid rgba(180,160,130,0.18);
+  max-width: 860px; width: 92%; max-height: 88vh; overflow-y: auto;
+  box-shadow: var(--shadow-modal); animation: modalIn 0.3s var(--ease-out);
+}
+@keyframes modalIn { from { opacity: 0; transform: scale(0.96) translateY(-14px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.modal-header {
+  padding: var(--s-24) var(--s-28) var(--s-16);
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid rgba(180,160,130,0.15);
+}
+.modal-header h2 { font-family: var(--font-display); font-size: var(--text-lg); color: var(--text-primary); margin: 0; font-weight: 600; letter-spacing: 0.3px; }
+.modal-close {
+  background: none; border: none; color: var(--text-dim); font-size: 1.5em; cursor: pointer;
+  width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--r-sm); transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.modal-close:hover { background: rgba(180,160,130,0.1); color: var(--text-primary); }
+.modal-body { padding: var(--s-20) var(--s-28) var(--s-28); }
+.modal-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-10); }
+.modal-stat {
+  background: var(--bg-elevated); border-radius: var(--r-sm);
+  padding: var(--s-14) var(--s-18); border: 1px solid var(--border-subtle);
+}
+.modal-stat .ms-label { font-family: var(--font-display); font-size: var(--text-xs); color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.8px; }
+.modal-stat .ms-value { font-size: var(--text-md); font-weight: 700; color: var(--text-primary); margin-top: var(--s-6); }
+
+/* ============================================
+   Animations — 渐进显现
+   ============================================ */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.snap-panel { animation: fadeInUp 0.6s var(--ease-out) both; }
+#p-hero { animation-delay: 0s; }
+#p-score { animation-delay: 0.08s; }
+#p-simtrade { animation-delay: 0.14s; }
+#p-backtest { animation-delay: 0.20s; }
+#p-scatter { animation-delay: 0.26s; }
+#p-trend-score { animation-delay: 0.32s; }
+#p-trend-flow { animation-delay: 0.38s; }
+#p-table { animation-delay: 0.44s; }
+
+/* ============================================
+   Responsive
+   ============================================ */
+@media (max-width: 768px) {
+  .snap-panel { padding: var(--s-56) var(--s-20); }
+  .snap-panel:last-child { padding: var(--s-56) var(--s-20) var(--s-40); }
+  .section-subhead { margin-bottom: var(--s-32); }
+  .summary-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .bt-mini-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Page navigation dots ===== -->
+<div class="page-dots" id="pageDots"></div>
+
+<!-- ===== Panel 1: Hero ===== -->
+<section class="snap-panel" id="p-hero">
+  <div class="panel-inner">
+    <div class="section-eyebrow">{{ date }}</div>
+    <div class="section-headline">A股板块资金流与动量分析</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">申万一级行业综合评分日报 · {{ total_sectors }} 行业覆盖 · {{ sufficient_data }} 评分有效</div>
+
+    <div class="summary-grid">
+      <div class="card">
+        <h3>今日最热板块 Top 5</h3>
+        <ul class="rank-list">
+        {% for s in top5 %}
+        <li class="hero-rank-item" onclick="showSectorDetail('{{ s['行业'] }}')" title="点击查看详细分析">
+          <span>
+            {% if loop.index == 1 %}<span class="rank-num gold">1</span>
+            {% elif loop.index == 2 %}<span class="rank-num silver">2</span>
+            {% elif loop.index == 3 %}<span class="rank-num bronze">3</span>
+            {% else %}<span class="rank-num">{{ loop.index }}</span>
+            {% endif %}
+            {{ s["行业"] }}
+          </span>
+          <span class="hero-metric {{ 'scoring-high' if s['综合得分'] > 55 else 'scoring-mid' }}">{{ "%.1f"|format(s["综合得分"]) }}</span>
+        </li>
+        {% endfor %}
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>资金流入 Top 5</h3>
+        <ul class="rank-list">
+        {% for s in fund_inflow_top %}
+        <li class="hero-rank-item" onclick="showSectorDetail('{{ s['行业'] }}')" title="点击查看详细分析">
+          <span style="color:#f0e9d8;">{{ s["行业"] }}</span>
+          <span class="num-up" style="font-weight:700;">+{{ "%.2f"|format(s["主力净流入率"]) }}%</span>
+        </li>
+        {% endfor %}
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>资金流出 Top 5</h3>
+        <ul class="rank-list">
+        {% for s in fund_outflow_top %}
+        <li class="hero-rank-item" onclick="showSectorDetail('{{ s['行业'] }}')" title="点击查看详细分析">
+          <span style="color:#f0e9d8;">{{ s["行业"] }}</span>
+          <span class="num-down" style="font-weight:700;">{{ "%.2f"|format(s["主力净流入率"]) }}%</span>
+        </li>
+        {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    {% if anomaly %}
+    <div class="anomaly-strip">
+      <span class="anomaly-label">量价异常提醒</span>
+      <div class="tags">
+      {% for s in anomaly %}
+        <span class="tag clickable" style="background:rgba(196,148,58,0.15);color:#c4943a;" onclick="showSectorDetail('{{ s['行业'] }}')" title="点击查看详细分析">
+          {{ s["行业"] }}
+          {% set coord = s.get("价量配合度") %}
+          {% if coord == -1 %}<span style="color:#e0887a;">放量下跌</span>
+          {% elif coord == -0.5 %}<span style="color:#d4b96a;">缩量上涨</span>
+          {% elif coord == 1 %}放量上涨
+          {% else %}价量背离{% endif %}
+          {% set va = s.get("成交量异动") %}
+          {% if va is not none and va != 0 %} | 异动{{ "%+.0f"|format(va * 100) }}%{% endif %}
+        </span>
+      {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ===== Panel 2: Score Bar Chart ===== -->
+<section class="snap-panel" id="p-score">
+  <div class="panel-inner">
+    <div class="section-eyebrow">Score Overview</div>
+    <div class="section-headline">综合得分 Top 20</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">三大维度加权：资金流 40% + 动量 35% + 量价 25%</div>
+    <div class="split-layout">
+      <div class="split-left">
+        <div class="chart-wrap">
+          <div class="chart" id="chart-bar"></div>
+        </div>
+      </div>
+      <div class="split-right">
+        <div class="note-card">
+          <div class="note-title">评分体系说明</div>
+          <b>三大维度</b>：资金流（主力净流入率·连续流入·大单占比）40% + 动量（短期·中期·加速度）35% + 量价（量比·价量配合·换手率异动）25%<br>
+          <b>颜色阶梯</b>：
+          <span style="color:#e0887a;">● 红色 ≥60</span> 强势 —
+          <span style="color:#d4894a;">● 橙色 54~60</span> 偏强 —
+          <span style="color:#5a9ea8;">● 蓝色 45~54</span> 中性 —
+          <span style="color:#8ab89a;">● 绿色 &lt;45</span> 弱势
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Panel 3: SimTrade ===== -->
+{% if has_simtrade %}
+<section class="snap-panel" id="p-simtrade">
+  <div class="panel-inner">
+    <div class="section-eyebrow">ETF Simulated Trading</div>
+    <div class="section-headline">ETF模拟盘</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">价值投资 · 20仓位上限 · 首日3只入局 · 每日≤2只新增 · 赔率驱动仓位 · 分层止盈止损</div>
+
+    <div class="split-layout">
+      <div class="split-left">
+        <div class="chart-wrap">
+          <div class="chart" id="chart-simtrade"></div>
+        </div>
+      </div>
+      <div class="split-right">
+        <div class="note-card">
+          <div class="bt-mini-grid" style="margin-bottom:14px;">
+            <div class="bt-mini-card">
+              <div class="bt-label">累计收益</div>
+              <div class="bt-value {{ 'num-up' if st_return_pct > 0 else 'num-down' }}">{{ "%+.2f"|format(st_return_pct) }}%</div>
+              <div class="bt-sub">{{ st_dates_count }} 交易日</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">最新NAV</div>
+              <div class="bt-value" style="color:#5a9ea8;">{{ "%.0f"|format(st_last_nav / 10000) }}万</div>
+              <div class="bt-sub">初始 {{ "%.0f"|format(10000000 / 10000) }}万</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">可信度</div>
+              {% set sc = st_last_credibility %}
+              <div class="bt-value" style="color:{% if sc >= 80 %}#8ab89a{% elif sc >= 50 %}#c4943a{% else %}#e0887a{% endif %};">{{ sc }}</div>
+              <div class="bt-sub">起始 100 · 止损−10</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">止损次数</div>
+              <div class="bt-value" style="color:{% if st_total_stops <= 3 %}#8ab89a{% elif st_total_stops <= 8 %}#c4943a{% else %}#e0887a{% endif %};">{{ st_total_stops }}</div>
+              <div class="bt-sub">全仓止损</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">减仓</div>
+              <div class="bt-value" style="color:{% if st_total_trims <= 2 %}#8ab89a{% elif st_total_trims <= 5 %}#c4943a{% else %}#e0887a{% endif %};">{{ st_total_trims }}</div>
+              <div class="bt-sub">半仓锁盈</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">当前持仓</div>
+              <div class="bt-value" style="color:#5a9ea8;">{{ st_last_positions }}</div>
+              <div class="bt-sub">已有 {{ st_last_positions }} / 20</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">昨日盈亏</div>
+              <div class="bt-value {{ 'num-up' if st_last_pnl_pct > 0 else 'num-down' }}">{{ "%+.2f"|format(st_last_pnl_pct) }}%</div>
+              <div class="bt-sub">组合净涨跌</div>
+            </div>
+          </div>
+
+          <div class="note-title">当前持仓 ({{ st_last_date }})</div>
+          <table class="st-holdings-table" id="stHoldingsTable">
+            <tr><th>板块</th><th>持仓天数</th><th>ETF</th><th>投入</th><th>盈亏</th><th>赔率</th></tr>
+            {% for h in st_holdings %}
+            <tr class="st-holding-row clickable" onclick="showHoldingDetail('{{ h.sector }}')" title="点击查看投资明细">
+              <td>{{ h.sector }}</td>
+              <td><span style="color:#c9a84c;font-weight:600;">{{ h.holding_days }}天</span></td>
+              <td>{{ h.etf }}({{ h.etf_name }})</td>
+              <td>{{ "%.0f"|format(h.invested / 10000) }}万</td>
+              <td class="{{ 'num-up' if h.pnl_pct > 0 else 'num-down' }}">{{ "%+.1f"|format(h.pnl_pct) }}%</td>
+              <td>{{ "%.2f"|format(h.odds) }}</td>
+            </tr>
+            {% endfor %}
+          </table>
+
+          <div id="stStopToggle" class="note-title" style="margin-top:16px; cursor:pointer; display:flex; align-items:center; gap:6px; user-select:none;" onclick="toggleStopLog()">
+            <span id="stStopArrow">▶</span> 交易记录 (止损 {{ st_stop_events|length }} + 减仓 {{ st_trim_events|length }} 次)
+          </div>
+          <div id="stStopLog" style="display:none; margin-top:8px;">
+            <table class="st-holdings-table">
+              <tr><th>日期</th><th>板块</th><th>ETF</th><th>事件</th><th>盈利</th><th>回撤</th><th>亏损额</th></tr>
+              {% set all_events = st_stop_events + st_trim_events %}
+              {% set sorted_events = all_events | sort(attribute='date') %}
+              {% for e in sorted_events %}
+              <tr>
+                <td>{{ e.date }}</td>
+                <td>{{ e.sector }}</td>
+                <td>{{ e.etf }}</td>
+                <td>
+                  {% if e.type == 'trim' %}
+                  <span style="color:#c4943a;">减仓50%</span>
+                  {% else %}
+                  <span style="color:#e0887a;">清仓</span>
+                  {% endif %}
+                </td>
+                <td style="color:#8ab89a;">+{{ "%.1f"|format(e.profit_rate) }}%</td>
+                <td style="color:#e0887a;">{{ "%.1f"|format(e.loss_pct) }}%</td>
+                <td style="color:#e0887a;">
+                  {% if e.type == 'trim' %}
+                  −{{ "%.0f"|format(e.trim_amount / 10000) }}万
+                  {% else %}
+                  {{ "%.0f"|format(e.loss_amount / 10000) }}万
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ===== Panel 4: Backtest ===== -->
+{% if has_backtest %}
+<section class="snap-panel" id="p-backtest">
+  <div class="panel-inner">
+    <div class="section-eyebrow">Validation</div>
+    <div class="section-headline">评分回测</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">动量池 = 动量分>中位数，按得分取 Top / Bottom，等权持有至次日</div>
+
+    <div class="split-layout">
+      <div class="split-left">
+        <div class="chart-wrap">
+          <div style="display:flex; justify-content:flex-end; margin-bottom:8px; gap:6px;">
+            <button class="bt-toggle active" id="btn-abs" onclick="switchBtMode('abs')">Absolute</button>
+            <button class="bt-toggle" id="btn-rel" onclick="switchBtMode('rel')">vs Pool</button>
+          </div>
+          <div class="chart" id="chart-backtest"></div>
+        </div>
+      </div>
+      <div class="split-right">
+        <div class="note-card">
+          <div class="bt-mini-grid" style="margin-bottom:14px;">
+            <div class="bt-mini-card">
+              <div class="bt-label">动量池规模</div>
+              <div class="bt-value" style="color:#5a9ea8;">~{{ bt_pool_size }}</div>
+              <div class="bt-sub">动量分 > 中位数</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">Top 5 高分</div>
+              <div class="bt-value {{ 'num-up' if bt_final_top > bt_final_bench else 'num-down' }}">{{ "%+.2f"|format(bt_final_top) }}%</div>
+              <div class="bt-sub">池均 {{ "%+.2f"|format(bt_final_bench) }}%</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">Bottom 5 低分</div>
+              <div class="bt-value {{ 'num-up' if bt_final_bot > bt_final_bench else 'num-down' }}">{{ "%+.2f"|format(bt_final_bot) }}%</div>
+              <div class="bt-sub">池均 {{ "%+.2f"|format(bt_final_bench) }}%</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">评分可信度</div>
+              {% set gap = bt_final_top - bt_final_bot %}
+              <div class="bt-value" style="color:{% if gap > 3 %}#e0887a{% elif gap > 0 %}#c4943a{% else %}#8ab89a{% endif %};">
+                {% if gap > 3 %}高{% elif gap > 0 %}中{% else %}低{% endif %}
+              </div>
+              <div class="bt-sub">Top−Bot 差值 {{ "%+.2f"|format(gap) }}%</div>
+            </div>
+          </div>
+          <div class="note-title">回测逻辑与可信度</div>
+          <b>回测方法</b>：每个交易日从动量池（动量分 > 中位数）中取综合得分 Top 5 和 Bottom 5，等权持有至次日，记录各组涨跌幅。<br>
+          <b>可信度判断</b>：Top−Bot 差值 > 3% → <span style="color:#e0887a;">高</span>（评分显著区分强弱）；
+          0~3% → <span style="color:#c4943a;">中</span>（有一定区分度）；
+          &lt;0 → <span style="color:#8ab89a;">低</span>（评分反指，需调整参数）
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ===== Panel 5: Scatter ===== -->
+<section class="snap-panel" id="p-scatter">
+  <div class="panel-inner">
+    <div class="section-eyebrow">Momentum Map</div>
+    <div class="section-headline">动量分布: 5日 vs 20日</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">散点颜色 = 加速度 (5日动量 − 20日动量)，右上最佳</div>
+    <div class="split-layout">
+      <div class="split-left">
+        <div class="chart-wrap">
+          <div class="chart" id="chart-scatter"></div>
+        </div>
+      </div>
+      <div class="split-right">
+        <div class="note-card">
+          <div class="note-title">图表解读</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.92em;">
+            <div><b>X·20日动量</b>: 中期趋势强度</div>
+            <div><b>Y·5日动量</b>: 短期爆发力</div>
+            <div>
+              <b>颜色 = 加速度</b><br>
+              <span style="color:#e0887a;">● 红</span> 加速 &gt;2 &nbsp;
+              <span style="color:#d4894a;">● 橙</span> 0~2<br>
+              <span style="color:#5a9ea8;">● 蓝</span> −2~0 &nbsp;
+              <span style="color:#8ab89a;">● 绿</span> 减速 &lt;−2
+            </div>
+            <div>
+              <b>象限含义</b><br>
+              右上·多头 &nbsp; 左上·底部反转<br>
+              右下·高位回调 &nbsp; 左下·空头
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Panel 6: Score Trend ===== -->
+{% if has_trend %}
+<section class="snap-panel" id="p-trend-score">
+  <div class="panel-inner">
+    <div class="section-eyebrow">Trend Tracking</div>
+    <div class="section-headline">Top 5 综合得分趋势</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">追踪今日最强板块的历史得分演变，观察持续性与拐点</div>
+    <div class="split-layout">
+      <div class="split-left">
+        <div class="chart-wrap">
+          <div class="chart" id="chart-trend-score"></div>
+        </div>
+      </div>
+      <div class="split-right">
+        <div class="note-card">
+          <div class="note-title">如何阅读</div>
+          每条折线代表今日综合得分最高的 5 个板块。向上攀升 = 该板块评分持续改善；向下拐头 = 评分走弱。<br>
+          <b>关注点</b>：是否形成上升趋势？是否出现背离（价格涨但评分降）？近几日斜率是加速还是减速？
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Panel 7: Fund Flow Trend ===== -->
+<section class="snap-panel" id="p-trend-flow">
+  <div class="panel-inner">
+    <div class="section-eyebrow">Capital Flow</div>
+    <div class="section-headline">Top 5 资金流入趋势</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">主力净流入率逐日变化，正值为资金净流入</div>
+    <div class="split-layout">
+      <div class="split-left">
+        <div class="chart-wrap">
+          <div class="chart" id="chart-trend-flow"></div>
+        </div>
+      </div>
+      <div class="split-right">
+        <div class="note-card">
+          <div class="note-title">如何阅读</div>
+          <b>正值</b>（零轴上方）= 主力资金净流入，代表机构看好；<b>负值</b>（零轴下方）= 主力资金净流出，代表机构减持。<br>
+          <b>关注点</b>：连续多日净流入 = 持续吸筹；由正转负 = 资金撤退信号；流入量放大 = 关注度提升。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ===== Panel 8: Full Ranking Table ===== -->
+<section class="snap-panel" id="p-table">
+  <div class="panel-inner table-section">
+    <div class="section-eyebrow">Full Rankings</div>
+    <div class="section-headline">板块综合排名</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">全部 {{ total_sectors }} 个行业，点击展开单板块分析</div>
+
+    <div class="search-bar">
+      <b style="color:#8a8070; white-space:nowrap; font-family:var(--font-display); font-size:0.9em; text-transform:uppercase; letter-spacing:1px;">快速查找:</b>
+      <input id="searchInput" type="text" placeholder="输入股票代码 (如 600900) 或行业关键词 (如 半导体) ..."
+             oninput="doSearch()" autocomplete="off">
+      <span id="searchResult" style="color:#5e584c; font-size:0.85em; white-space:nowrap;"></span>
+      <button onclick="clearSearch()">清除</button>
+    </div>
+    <div class="search-hint" id="searchHint" style="margin-top:4px; display:none;"></div>
+
+    <div class="tab-wrap">
+  <table>
+    <thead>
+    <tr>
+      <th>排名</th><th>行业</th><th>类型</th><th>综合得分</th><th>资金流分</th><th>动量分</th><th>量价分</th>
+      <th>净流入率%</th><th>连续流入</th>
+      <th>短期动量%</th><th>中期动量%</th><th>RSI</th><th>K/D/J</th><th>MACD</th><th>ADX</th><th>均线</th>
+      <th>量比</th><th>价量配合</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for s in scores %}
+    {% set adv = s["__advice"] %}
+    <tr class="sector-row" onclick="toggleDetail(this)">
+      <td><strong>{{ s["排名"] }}</strong></td>
+      <td>{{ s.get("行业", "") }}</td>
+      <td>
+        {% set st = s.get("类型", "行业") %}
+        <span class="badge {{ 'badge-concept' if st == '概念' else 'badge-industry' }}">{{ st }}</span>
+      </td>
+      <td><strong>{{ "%.1f"|format(s.get("综合得分", 0)) }}</strong></td>
+      <td>{{ "%.1f"|format(s.get("资金流分", 0)) }}</td>
+      <td>{{ "%.1f"|format(s.get("动量分", 0)) }}</td>
+      <td>{{ "%.1f"|format(s.get("量价分", 0)) }}</td>
+      <td>
+        {% set r = s.get("主力净流入率") %}
+        {% if r is not none %}
+          <span class="{{ 'num-up' if r > 0 else 'num-down' }}">{{ "%.2f"|format(r) }}%</span>
+        {% else %}-{% endif %}
+      </td>
+      <td>{{ s.get("连续流入天数", "-") }}</td>
+      <td>
+        {% set sm = s.get("短期动量") %}
+        {% if sm is not none %}<span class="{{ 'num-up' if sm > 0 else 'num-down' }}">{{ "%.1f"|format(sm) }}%</span>{% else %}-{% endif %}
+      </td>
+      <td>
+        {% set mm = s.get("中期动量") %}
+        {% if mm is not none %}<span class="{{ 'num-up' if mm > 0 else 'num-down' }}">{{ "%.1f"|format(mm) }}%</span>{% else %}-{% endif %}
+      </td>
+      <td>{{ "%.1f"|format(s.get("RSI")) if s.get("RSI") is not none else "-" }}</td>
+      <td style="font-size:0.8em;">
+        {% if s.get("K") is not none %}{{ "%.1f"|format(s["K"]) }}/{{ "%.1f"|format(s["D"]) }}/{{ "%.1f"|format(s["J"]) }}{% else %}-{% endif %}
+        {% if s.get("KDJ金叉") %}<span class="badge badge-up">金叉</span>{% endif %}
+        {% if s.get("KDJ死叉") %}<span class="badge badge-down">死叉</span>{% endif %}
+      </td>
+      <td style="font-size:0.8em;">
+        {% if s.get("DIF") is not none %}DIF {{ "%.2f"|format(s["DIF"]) }} DEA {{ "%.2f"|format(s["DEA"]) }}{% else %}-{% endif %}
+        {% if s.get("MACD金叉") %}<span class="badge badge-up">金叉</span>{% endif %}
+        {% if s.get("MACD死叉") %}<span class="badge badge-down">死叉</span>{% endif %}
+      </td>
+      <td>{{ "%.1f"|format(s.get("ADX")) if s.get("ADX") is not none else "-" }}</td>
+      <td style="font-size:0.9em;">
+        {% set ma = s.get("均线排列") %}
+        {% if ma == "多头排列" %}<span class="badge badge-up">多头</span>
+        {% elif ma == "空头排列" %}<span class="badge badge-down">空头</span>
+        {% elif ma %}<span style="color:#8a8070;">{{ ma }}</span>
+        {% else %}-{% endif %}
+      </td>
+      <td>{{ "%.1f"|format(s.get("量比")) if s.get("量比") is not none else "-" }}</td>
+      <td>
+        {% set coord = s.get("价量配合度") %}
+        {% if coord is not none %}
+          {% if coord > 0 %}<span class="alert alert-info">配合</span>
+          {% elif coord < 0 %}<span class="alert alert-warn">背离</span>
+          {% else %}<span class="alert">中性</span>{% endif %}
+        {% else %}-{% endif %}
+      </td>
+    </tr>
+    <tr class="detail-row">
+      <td colspan="19">
+        <div class="detail-panel">
+          <span class="detail-outlook {{ adv.advice_label }}">{{ adv.advice_summary }}</span>
+          <div class="detail-grid">
+            <div>
+              <h4>得分由来</h4>
+              <div class="detail-breakdown">{{ adv.score_breakdown }}</div>
+            </div>
+            <div>
+              <h4>5日展望 &amp; 建议</h4>
+              <p style="color:#c4b99a;margin-bottom:10px;">{{ adv.advice_detail }}</p>
+              <ul class="detail-reasons">
+                {% for factor in adv.factors %}
+                <li class="{{ 'reason-positive' if factor.positive else 'reason-negative' }}">{{ factor.text }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+          {% set sector_name = s["行业"] %}
+          {% set sl = leaders.surge.get(sector_name, []) %}
+          {% set cl = leaders.cap.get(sector_name, []) %}
+          {% if sl or cl %}
+          <div style="margin-top:16px; border-top:1px solid rgba(180,160,130,0.15); padding-top:14px;">
+          {% if cl %}
+            <div class="leader-header">市值龙头</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            {% for item in cl %}
+              <div class="leader-card" style="border-left: 3px solid var(--gold);">
+                <div class="leader-name">{{ item.name }}</div>
+                <div class="leader-meta">{{ item.code }}</div>
+              </div>
+            {% endfor %}
+            </div>
+          {% endif %}
+          {% if sl %}
+            <div class="leader-header" style="margin-top:{% if cl %}12{% else %}0{% endif %}px;">领涨龙头 (近{{ dates_count }}个交易日频次)</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            {% for item in sl %}
+              <div class="leader-card">
+                <div class="leader-name">{{ item.name }}</div>
+                <div class="leader-meta">
+                  领涨 {{ item.count }} 次
+                  {% if item.avg_chg > 0 %}
+                  <span class="leader-chg-up">&nbsp;+{{ item.avg_chg }}%</span>
+                  {% else %}
+                  <span class="leader-chg-down">&nbsp;{{ item.avg_chg }}%</span>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+            </div>
+          {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </div>
+</section>
+
+<div class="footer">
+  数据来源: 同花顺 / AKShare | 仅供参考，不构成投资建议 | 生成时间: {{ date }}
+</div>
+
+<!-- ===== Modal overlay ===== -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="modalTitle"></h2>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>var sectorDetailMap = {{ sector_detail_map | safe }};</script>
+<script>var momentumDetailMap = {{ momentum_detail_map | safe }};</script>
+
+<script>
+(function() {
+  var chartTheme = { backgroundColor: 'transparent' };
+
+  var modalStack = [];
+  function showModal(title, bodyHtml) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = bodyHtml;
+    document.getElementById('modalOverlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+  }
+  function pushModal(title, bodyHtml) {
+    modalStack.push({ title: document.getElementById('modalTitle').textContent, bodyHtml: document.getElementById('modalBody').innerHTML });
+    showModal(title, bodyHtml);
+  }
+  function closeModal() {
+    if (modalStack.length > 0) {
+      var prev = modalStack.pop();
+      showModal(prev.title, prev.bodyHtml);
+      if (window._holdingChartData) {
+        setTimeout(function() {
+          var d = window._holdingChartData;
+          var lineDom2 = document.getElementById('holdingDetailChart');
+          var barDom2 = document.getElementById('holdingBarChart');
+          if (lineDom2 && typeof echarts !== 'undefined') {
+            var lc = echarts.init(lineDom2);
+            lc.setOption({
+              backgroundColor: 'transparent',
+              tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,27,36,0.96)', borderColor: 'rgba(180,160,130,0.18)', padding: [14,18], textStyle: { color: '#f0e9d8', fontSize: 12 },
+                formatter: d.tooltipFormatter },
+              legend: { data: ['市场价值','仓位','成本线'], bottom: 0, textStyle: { color: '#8a8070', fontSize: 10 } },
+              grid: { left: '3%', right: '5%', bottom: '14%', top: '8%', containLabel: true },
+              xAxis: { type: 'category', data: d.dates, axisLabel: { color: '#8a8070', fontSize: 9, rotate: 20 }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } }, triggerEvent: true },
+              yAxis: { type: 'value', name: '万', nameTextStyle: { color: '#5e584c' }, axisLabel: { color: '#8a8070' }, splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+              series: [
+                { name: '市场价值', type: 'line', data: d.marketValues, smooth: true, symbol: 'circle', symbolSize: 7, lineStyle: { width: 2.5, color: '#5a9ea8' }, itemStyle: { color: '#5a9ea8' }, emphasis: { focus: 'series', scale: 1.3 },
+                  markLine: { silent: true, symbol: 'none', lineStyle: { color: '#8a8070', type: 'dashed', width: 1.5 }, data: [{ yAxis: d.peakValue, label: { formatter: '峰值 ' + d.peakValue.toFixed(1) + '万', color: '#8a8070' } }] } },
+                { name: '仓位', type: 'line', data: d.positions, smooth: true, symbol: 'diamond', symbolSize: 6, lineStyle: { width: 2, color: '#9a8ab8', type: 'dashed' }, itemStyle: { color: '#9a8ab8' }, emphasis: { focus: 'series', scale: 1.3 } },
+                { name: '成本线', type: 'line', data: d.costBasis, smooth: false, symbol: 'none', lineStyle: { width: 1, color: '#5e584c', type: 'dotted' } }
+              ]
+            });
+            lc.on('click', function(params) { d.onClick(params); });
+          }
+          if (barDom2 && typeof echarts !== 'undefined') {
+            var bc = echarts.init(barDom2);
+            bc.setOption({
+              backgroundColor: 'transparent',
+              tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,27,36,0.95)', borderColor: 'rgba(180,160,130,0.15)', textStyle: { color: '#f0e9d8' }, valueFormatter: function(v) { return v != null ? (v > 0 ? '+' : '') + v + '%' : '-'; } },
+              grid: { left: '3%', right: '3%', bottom: '8%', top: '5%', containLabel: true },
+              xAxis: { type: 'category', data: d.dates, axisLabel: { color: '#8a8070', fontSize: 8, rotate: 25 }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+              yAxis: { type: 'value', name: '%', axisLabel: { color: '#8a8070' }, splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+              series: [{ type: 'bar', data: d.pnlPcts, barWidth: '55%', itemStyle: { color: function(p) { return p.data >= 0 ? '#d4695a' : '#6a9b7a'; }, borderRadius: [3, 3, 0, 0] } }]
+            });
+          }
+        }, 250);
+      }
+      return;
+    }
+    document.getElementById('modalOverlay').classList.remove('show');
+    document.body.style.overflow = '';
+  }
+  window.closeModal = closeModal;
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
+
+  function showMomentumDetail(name) {
+    var d = momentumDetailMap[name];
+    if (!d) { return; }
+    function numCls(v) { return v > 0 ? 'num-up' : v < 0 ? 'num-down' : ''; }
+    function fmtNum(v, dec) { return v != null ? (v > 0 ? '+' : '') + v.toFixed(dec || 1) : '-'; }
+    function fmtRPS(rank, total) {
+      if (rank == null || !total) return '-';
+      return '第' + rank + '/' + total + '名';
+    }
+    var kdjCrossBadge = d.kdj_cross === '金叉' ? '<span class="badge badge-up">金叉</span>'
+      : d.kdj_cross === '死叉' ? '<span class="badge badge-down">死叉</span>' : '';
+    var macdCrossBadge = d.macd_cross === '金叉' ? '<span class="badge badge-up">金叉</span>'
+      : d.macd_cross === '死叉' ? '<span class="badge badge-down">死叉</span>' : '';
+    var rsiColor = (d.rsi || 0) > 70 ? '#e0887a' : (d.rsi || 0) < 30 ? '#8ab89a' : '#f0e9d8';
+    var adxColor = (d.adx || 0) > 25 ? '#e0887a' : '#f0e9d8';
+    var maColor = d.ma_align === '多头排列' ? '#e0887a' : d.ma_align === '空头排列' ? '#8ab89a' : '#f0e9d8';
+    var bodyHtml =
+      '<div class="modal-stats">' +
+        '<div class="modal-stat"><div class="ms-label">动量分</div><div class="ms-value" style="color:#5a9ea8;">' + (d.momentum_score != null ? d.momentum_score.toFixed(1) : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">加速度</div><div class="ms-value ' + numCls(d.accel || 0) + '">' + fmtNum(d.accel) + '</div></div>' +
+      '</div>' +
+      '<div class="modal-stats" style="margin-top:8px;">' +
+        '<div class="modal-stat"><div class="ms-label">短期动量 (5日)</div><div class="ms-value ' + numCls(d.short_mom || 0) + '">' + fmtNum(d.short_mom) + '%</div><div style="font-size:0.8em;color:#8a8070;">RPS: ' + fmtRPS(d.short_rps, d.total) + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">中期动量 (20日)</div><div class="ms-value ' + numCls(d.medium_mom || 0) + '">' + fmtNum(d.medium_mom) + '%</div><div style="font-size:0.8em;color:#8a8070;">RPS: ' + fmtRPS(d.medium_rps, d.total) + '</div></div>' +
+      '</div>' +
+      '<div class="modal-stats" style="margin-top:8px;">' +
+        '<div class="modal-stat"><div class="ms-label">RSI(14)</div><div class="ms-value" style="color:' + rsiColor + ';">' + (d.rsi != null ? d.rsi.toFixed(1) : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">ADX</div><div class="ms-value" style="color:' + adxColor + ';">' + (d.adx != null ? d.adx.toFixed(1) : '-') + '</div></div>' +
+      '</div>' +
+      '<div class="modal-stats" style="margin-top:8px;">' +
+        '<div class="modal-stat"><div class="ms-label">KDJ</div><div class="ms-value">' + (d.k != null ? d.k.toFixed(1) + '/' + d.d.toFixed(1) + '/' + d.j.toFixed(1) : '-') + '<br>' + kdjCrossBadge + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">MACD</div><div class="ms-value">' + (d.dif != null ? 'DIF ' + d.dif.toFixed(2) + ' DEA ' + d.dea.toFixed(2) : '-') + '<br>' + macdCrossBadge + '</div></div>' +
+      '</div>' +
+      '<div class="modal-stats" style="margin-top:8px;">' +
+        '<div class="modal-stat"><div class="ms-label">均线排列</div><div class="ms-value" style="color:' + maColor + ';">' + (d.ma_align || '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">涨跌幅</div><div class="ms-value ' + numCls(d.chg || 0) + '">' + fmtNum(d.chg, 2) + '%</div></div>' +
+      '</div>' +
+      '<div style="margin-top:16px;text-align:right;">' +
+        '<span onclick="showSectorDetail(\'' + name + '\');closeModal();" style="background:rgba(180,160,130,0.12);padding:6px 14px;border-radius:6px;cursor:pointer;color:#f0e9d8;font-size:0.85em;">查看完整分析 →</span>' +
+      '</div>';
+    showModal(name + ' · 动量分析', bodyHtml);
+  }
+  window.showMomentumDetail = showMomentumDetail;
+
+  function showSectorDetail(name) {
+    var d = sectorDetailMap[name];
+    if (!d) { navigateToSector(name); return; }
+    var outlookClass = d.advice_label;
+    var factorsHtml = '';
+    if (d.factors && d.factors.length) {
+      factorsHtml = '<ul class="detail-reasons">';
+      d.factors.forEach(function(f) {
+        factorsHtml += '<li class="' + (f.positive ? 'reason-positive' : 'reason-negative') + '">' + f.text + '</li>';
+      });
+      factorsHtml += '</ul>';
+    }
+    var leadersHtml = '';
+    var hasCap = d.cap_leaders && d.cap_leaders.length;
+    var hasSurge = d.surge_leaders && d.surge_leaders.length;
+    if (hasCap || hasSurge) {
+      leadersHtml = '<div style="margin-top:16px; border-top:1px solid rgba(180,160,130,0.15); padding-top:14px;">';
+      if (hasCap) {
+        leadersHtml += '<div class="leader-header">市值龙头</div>';
+        leadersHtml += '<div style="display:flex; gap:12px; flex-wrap:wrap;">';
+        d.cap_leaders.forEach(function(item) {
+          leadersHtml += '<div class="leader-card" style="border-left: 3px solid var(--gold);">';
+          leadersHtml += '<div class="leader-name">' + item.name + '</div>';
+          leadersHtml += '<div class="leader-meta">' + item.code + '</div>';
+          leadersHtml += '</div>';
+        });
+        leadersHtml += '</div>';
+      }
+      if (hasSurge) {
+        leadersHtml += '<div class="leader-header" style="margin-top:' + (hasCap ? '12' : '0') + 'px;">领涨龙头</div>';
+        leadersHtml += '<div style="display:flex; gap:12px; flex-wrap:wrap;">';
+        d.surge_leaders.forEach(function(item) {
+          leadersHtml += '<div class="leader-card">';
+          leadersHtml += '<div class="leader-name">' + item.name + '</div>';
+          leadersHtml += '<div class="leader-meta">领涨 ' + item.count + ' 次';
+          if (item.avg_chg > 0) { leadersHtml += '<span class="leader-chg-up">&nbsp;+' + item.avg_chg + '%</span>'; }
+          else if (item.avg_chg < 0) { leadersHtml += '<span class="leader-chg-down">&nbsp;' + item.avg_chg + '%</span>'; }
+          leadersHtml += '</div></div>';
+        });
+        leadersHtml += '</div>';
+      }
+      leadersHtml += '</div>';
+    }
+    var bodyHtml =
+      '<span class="detail-outlook ' + outlookClass + '">' + d.advice_summary + '</span>' +
+      '<div class="detail-grid">' +
+        '<div><h4>得分由来</h4><div class="detail-breakdown">' + d.score_breakdown + '</div></div>' +
+        '<div><h4>5日展望 &amp; 建议</h4><p style="color:#c4b99a;margin-bottom:10px;">' + d.advice_detail + '</p>' + factorsHtml + '</div>' +
+      '</div>' +
+      leadersHtml +
+      '<div style="margin-top:16px;text-align:right;">' +
+        '<span onclick="navigateToSector(\'' + name + '\');closeModal();" style="background:rgba(180,160,130,0.12);padding:6px 14px;border-radius:6px;cursor:pointer;color:#f0e9d8;font-size:0.85em;">查看完整排名 →</span>' +
+      '</div>';
+    showModal(name, bodyHtml);
+  }
+  window.showSectorDetail = showSectorDetail;
+
+  function navigateToSector(name) {
+    var tablePanel = document.getElementById('p-table');
+    if (tablePanel) tablePanel.scrollIntoView({ behavior: 'smooth' });
+    var rows = document.querySelectorAll('tr.sector-row');
+    document.querySelectorAll('tr.detail-row.show').forEach(function(r) { r.classList.remove('show'); });
+    rows.forEach(function(r) { r.classList.remove('expanded'); });
+    var found = null;
+    rows.forEach(function(r) {
+      var nameCell = r.cells[1];
+      if (nameCell && nameCell.textContent.trim() === name) { found = r; }
+    });
+    if (found) {
+      setTimeout(function() {
+        found.classList.add('expanded');
+        var detailRow = found.nextElementSibling;
+        if (detailRow && detailRow.classList.contains('detail-row')) {
+          detailRow.classList.add('show');
+          setTimeout(function() { found.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
+        }
+      }, 400);
+    }
+  }
+  window.navigateToSector = navigateToSector;
+
+  var barChart, scatterChart;
+
+  var barDom = document.getElementById('chart-bar');
+  if (barDom) {
+    barChart = echarts.init(barDom);
+    var barData = {{ bar_data | safe }};
+    barChart.setOption({
+      ...chartTheme,
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        backgroundColor: 'rgba(22,27,36,0.95)',
+        borderColor: 'rgba(180,160,130,0.15)',
+        textStyle: { color: '#f0e9d8' },
+        formatter: function(params) {
+          var p = params[0];
+          var s = p.value;
+          var emoji = s >= 60 ? ' 🔥' : s >= 54 ? ' 📈' : s >= 45 ? ' 📊' : ' ⚠️';
+          var color = s >= 60 ? '#d4695a' : s >= 54 ? '#d4894a' : s >= 45 ? '#5a9ea8' : '#6a9b7a';
+          return '<b>' + p.name + '</b><br/>综合得分: <span style="color:' + color + ';font-weight:bold;">' + s.toFixed(1) + '</span>' + emoji;
+        }
+      },
+      grid: { left: '3%', right: '10%', top: '5%', bottom: '3%', containLabel: true },
+      xAxis: {
+        type: 'value', name: '综合得分',
+        axisLabel: { color: '#8a8070' },
+        axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+        splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }
+      },
+      yAxis: {
+        type: 'category',
+        data: barData.map(function(d) { return d.name; }).reverse(),
+        axisLabel: { color: '#8a8070', fontSize: 11 },
+        axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+        axisTick: { show: false },
+        inverse: true
+      },
+      series: [{
+        type: 'bar',
+        data: barData.map(function(d) { return d.score; }).reverse(),
+        barWidth: '60%',
+        emphasis: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' },
+        itemStyle: {
+          borderRadius: [0, 4, 4, 0],
+          color: function(p) {
+            var s = p.data;
+            if (s >= 60) return new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#5a1a1a'},{offset:1,color:'#d4695a'}]);
+            if (s >= 54) return new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#5a3010'},{offset:1,color:'#d4894a'}]);
+            if (s >= 45) return new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#1a3035'},{offset:1,color:'#5a9ea8'}]);
+            return new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#1a3522'},{offset:1,color:'#6a9b7a'}]);
+          }
+        },
+        label: { show: true, position: 'right', color: '#8a8070', fontSize: 11, fontWeight: 'bold' },
+        markLine: {
+          silent: true, symbol: 'none',
+          lineStyle: { color: 'rgba(180,160,130,0.25)', type: 'dashed' },
+          data: [{ xAxis: 50 }],
+          label: { formatter: '50', color: '#5e584c' }
+        }
+      }]
+    });
+    barChart.on('click', function(params) { if (params.name) showSectorDetail(params.name); });
+  }
+
+  var scatterDom = document.getElementById('chart-scatter');
+  if (scatterDom) {
+    scatterChart = echarts.init(scatterDom);
+    var scatterData = {{ scatter_data | safe }};
+    var seriesData = scatterData.map(function(d) {
+      return { value: [d.medium, d.short, d.accel], name: d.name, score: d.score };
+    });
+    scatterChart.setOption({
+      ...chartTheme,
+      tooltip: {
+        backgroundColor: 'rgba(22,27,36,0.95)',
+        borderColor: 'rgba(180,160,130,0.15)',
+        textStyle: { color: '#f0e9d8' },
+        formatter: function(p) {
+          return '<b>' + p.name + '</b><br/>5日动量: ' + p.value[1].toFixed(1) + '%<br/>20日动量: ' + p.value[0].toFixed(1) + '%<br/>加速度: ' + p.value[2].toFixed(1);
+        }
+      },
+      dataZoom: [
+        { type: 'inside', xAxisIndex: 0, minValueSpan: 2 },
+        { type: 'inside', yAxisIndex: 0, minValueSpan: 2 },
+        { type: 'slider', xAxisIndex: 0, bottom: 6, height: 16,
+          borderColor: 'rgba(180,160,130,0.15)', backgroundColor: '#0f1219',
+          fillerColor: 'rgba(201,168,76,0.15)',
+          handleStyle: { color: '#c9a84c' },
+          textStyle: { color: '#8a8070', fontSize: 10 }
+        },
+        { type: 'slider', yAxisIndex: 0, right: 6, width: 16,
+          borderColor: 'rgba(180,160,130,0.15)', backgroundColor: '#0f1219',
+          fillerColor: 'rgba(201,168,76,0.15)',
+          handleStyle: { color: '#c9a84c' },
+          textStyle: { color: '#8a8070', fontSize: 10 }
+        }
+      ],
+      visualMap: {
+        right: 10, top: 'center', orient: 'vertical', min: -6, max: 6,
+        text: ['Fast', 'Slow'],
+        textStyle: { color: '#8a8070' },
+        inRange: { color: ['#6a9b7a', '#5a9ea8', '#d4894a', '#d4695a'] }
+      },
+      grid: { left: '3%', right: '18%', bottom: '10%', top: '8%', containLabel: true },
+      xAxis: {
+        type: 'value', name: '20日动量 (%)',
+        nameTextStyle: { color: '#5e584c', fontSize: 11 },
+        axisLabel: { color: '#8a8070' },
+        axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+        splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }
+      },
+      yAxis: {
+        type: 'value', name: '5日动量 (%)',
+        nameTextStyle: { color: '#5e584c', fontSize: 11 },
+        axisLabel: { color: '#8a8070' },
+        axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+        splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }
+      },
+      series: [{
+        type: 'scatter', data: seriesData,
+        encode: { x: 0, y: 1, color: 2 },
+        symbolSize: function(value) {
+          var accel = Math.abs(value[2]);
+          if (accel > 3) return 14; if (accel > 1.5) return 10; return 6;
+        },
+        emphasis: {
+          scale: 1.8, focus: 'self',
+          shadowBlur: 12, shadowColor: 'rgba(0,0,0,0.6)',
+          itemStyle: { borderColor: '#f0e9d8', borderWidth: 2 },
+          label: { show: true, position: 'top', fontSize: 12, fontWeight: 'bold', color: '#f0e9d8', formatter: function(p) { return p.name; } }
+        },
+        label: {
+          show: true, formatter: function(p) { return p.name; },
+          fontSize: 9, color: '#8a8070',
+          position: function(p) {
+            if (p.value[0] >= 0 && p.value[1] >= 0) return 'top';
+            if (p.value[0] < 0 && p.value[1] >= 0) return 'left';
+            if (p.value[0] >= 0 && p.value[1] < 0) return 'right';
+            return 'bottom';
+          }
+        },
+        labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
+        markLine: {
+          silent: true, symbol: 'none',
+          lineStyle: { color: 'rgba(180,160,130,0.25)', type: 'dashed' },
+          data: [
+            { xAxis: 0, label: { formatter: '20日零轴', color: '#5e584c' } },
+            { yAxis: 0, label: { formatter: '5日零轴', color: '#5e584c' } }
+          ]
+        }
+      }]
+    });
+    scatterChart.on('click', function(params) { if (params.name) showMomentumDetail(params.name); });
+  }
+
+  window.addEventListener('resize', function() {
+    if (barChart) barChart.resize();
+    if (scatterChart) scatterChart.resize();
+    if (backtestChart) backtestChart.resize();
+    if (trendScoreChart) trendScoreChart.resize();
+    if (trendFlowChart) trendFlowChart.resize();
+  });
+
+  var backtestChart;
+
+  {% if has_backtest %}
+  var btAbsTop = {{ bt_top | safe }};
+  var btAbsBot = {{ bt_bot | safe }};
+  var btAbsBench = {{ bt_bench | safe }};
+  var btRelTop = {{ bt_top_rel | safe }};
+  var btRelBot = {{ bt_bot_rel | safe }};
+  var btDates = {{ bt_dates | safe }};
+  var btCurrentMode = 'abs';
+
+  function getBtSeries(mode) {
+    if (mode === 'rel') {
+      var zeroLine = btDates.map(function() { return 0; });
+      return {
+        topData: btRelTop, botData: btRelBot, benchData: zeroLine,
+        yName: 'vs Pool (%)',
+        yFormatter: function(v) { return (v * 100).toFixed(1) + '%'; },
+        tooltipFormatter: function(v) { return v != null ? (v * 100).toFixed(2) + '%' : '-'; }
+      };
+    } else {
+      return {
+        topData: btAbsTop, botData: btAbsBot, benchData: btAbsBench,
+        yName: 'Cumulative NAV',
+        yFormatter: '{value}',
+        tooltipFormatter: function(v) { return v != null ? v.toFixed(4) : '-'; }
+      };
+    }
+  }
+
+  function buildBtOption(mode) {
+    var d = getBtSeries(mode);
+    return {
+      ...chartTheme,
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(22,27,36,0.95)',
+        borderColor: 'rgba(180,160,130,0.15)',
+        textStyle: { color: '#f0e9d8', fontSize: 12 },
+        valueFormatter: d.tooltipFormatter
+      },
+      legend: {
+        data: ['Top 5', 'Bottom 5', mode === 'rel' ? 'Pool (baseline)' : 'Pool Avg'],
+        bottom: 0, textStyle: { color: '#8a8070', fontSize: 11 }
+      },
+      grid: { left: '3%', right: '5%', bottom: '14%', top: '8%', containLabel: true },
+      xAxis: { type: 'category', data: btDates, name: 'Trade Date',
+               nameTextStyle: { color: '#5e584c', fontSize: 11 },
+               axisLabel: { color: '#8a8070', fontSize: 11, rotate: 20 },
+               axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+               splitLine: { show: false } },
+      yAxis: { type: 'value', name: d.yName,
+               nameTextStyle: { color: '#5e584c', fontSize: 11 },
+               axisLabel: { color: '#8a8070', formatter: d.yFormatter },
+               splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } },
+               axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+      series: [
+        { name: 'Top 5', type: 'line', data: d.topData,
+          smooth: true, symbol: 'circle', symbolSize: 6,
+          lineStyle: { width: 2.5, color: '#d4695a' },
+          itemStyle: { color: '#d4695a', borderColor: '#1a1f2e', borderWidth: 1 },
+          emphasis: { focus: 'series' },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+            { offset: 0, color: 'rgba(212,105,90,0.22)' },
+            { offset: 1, color: 'rgba(212,105,90,0.02)' }
+          ])} },
+        { name: 'Bottom 5', type: 'line', data: d.botData,
+          smooth: true, symbol: 'triangle', symbolSize: 6,
+          lineStyle: { width: 2, color: '#6a9b7a' },
+          itemStyle: { color: '#6a9b7a', borderColor: '#1a1f2e', borderWidth: 1 },
+          emphasis: { focus: 'series' },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+            { offset: 0, color: 'rgba(106,155,122,0.15)' },
+            { offset: 1, color: 'rgba(106,155,122,0.01)' }
+          ])} },
+        { name: mode === 'rel' ? 'Pool (baseline)' : 'Pool Avg', type: 'line', data: d.benchData,
+          smooth: true, symbol: 'none',
+          lineStyle: { width: 1.5, color: '#5e584c', type: mode === 'rel' ? 'solid' : 'dotted' },
+          emphasis: { focus: 'series' } }
+      ]
+    };
+  }
+
+  window.switchBtMode = function(mode) {
+    btCurrentMode = mode;
+    document.getElementById('btn-abs').classList.toggle('active', mode === 'abs');
+    document.getElementById('btn-rel').classList.toggle('active', mode === 'rel');
+    backtestChart.setOption(buildBtOption(mode), true);
+  };
+
+  (function() {
+    var btDom = document.getElementById('chart-backtest');
+    if (!btDom) return;
+    backtestChart = echarts.init(btDom);
+    backtestChart.setOption(buildBtOption('abs'));
+    backtestChart.on('click', function(params) {
+      if (!params || !params.name) return;
+      var idx = params.dataIndex;
+      if (idx === undefined) return;
+      var date = btDates[idx];
+      var topVal = btAbsTop[idx], botVal = btAbsBot[idx], benchVal = btAbsBench[idx];
+      var topRel = btRelTop[idx], botRel = btRelBot[idx];
+      var html = '<div style="font-size:0.9em;line-height:2;color:#c4b99a;">' +
+        '<div style="margin-bottom:14px;color:#5e584c;">' + date + '</div>' +
+        '<div class="modal-stats">' +
+        '<div class="modal-stat"><div class="ms-label">Top 5 高分</div><div class="ms-value" style="color:#e0887a;">' +
+        (topVal != null ? topVal.toFixed(4) : '-') +
+        '</div><div style="font-size:0.8em;color:#8a8070;">vs 池 ' + (topRel != null ? (topRel * 100).toFixed(2) : '-') + '%</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">Bottom 5 低分</div><div class="ms-value" style="color:#8ab89a;">' +
+        (botVal != null ? botVal.toFixed(4) : '-') +
+        '</div><div style="font-size:0.8em;color:#8a8070;">vs 池 ' + (botRel != null ? (botRel * 100).toFixed(2) : '-') + '%</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">动量池均值</div><div class="ms-value">' +
+        (benchVal != null ? benchVal.toFixed(4) : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">Top−Bot 差值</div><div class="ms-value" style="color:' +
+        (topRel - botRel > 0 ? '#e0887a' : '#8ab89a') + ';">' +
+        (topRel != null && botRel != null ? ((topRel - botRel) * 100).toFixed(2) + '%' : '-') + '</div></div>' +
+        '</div><div style="margin-top:16px;padding:12px;background:rgba(28,33,48,0.5);border-radius:8px;font-size:0.82em;color:#8a8070;">' +
+        (topRel - botRel > 0.03 ? '✅ 评分区分度良好：高分板块显著跑赢低分板块' :
+         topRel - botRel > 0 ? '⚠️ 评分有一定区分度，但差距不大' :
+         '❌ 评分未有效区分，高分板块未跑赢低分') +
+        '</div></div>';
+      showModal('回测明细 — ' + date, html);
+    });
+  })();
+  {% endif %}
+
+  {% if has_simtrade %}
+  (function() {
+    var stNavSeries = {{ st_nav_series | safe }};
+    var stCredSeries = {{ st_cred_series | safe }};
+    var stDateLabels = {{ st_dates | safe }};
+    var stInitCapital = 10000000;
+    var stNavNormalized = stNavSeries.map(function(v) { return +(v / stInitCapital).toFixed(4); });
+
+    var stDom = document.getElementById('chart-simtrade');
+    if (!stDom) return;
+    var simtradeChart = echarts.init(stDom);
+    simtradeChart.setOption({
+      ...chartTheme,
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(22,27,36,0.95)',
+        borderColor: 'rgba(180,160,130,0.15)',
+        textStyle: { color: '#f0e9d8' }
+      },
+      legend: {
+        data: ['NAV', '可信度'],
+        bottom: 0, textStyle: { color: '#8a8070', fontSize: 11 }, icon: 'roundRect'
+      },
+      grid: { left: '3%', right: '5%', bottom: '12%', top: '8%', containLabel: true },
+      xAxis: { type: 'category', data: stDateLabels, axisLabel: { color: '#8a8070', fontSize: 11, rotate: 20 },
+               axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+               splitLine: { show: false } },
+      yAxis: [
+        { type: 'value', name: 'NAV (倍)',
+          nameTextStyle: { color: '#5e584c', fontSize: 11 },
+          axisLabel: { color: '#8a8070', formatter: '{value}x' },
+          splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } },
+          axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+        { type: 'value', name: '可信度',
+          nameTextStyle: { color: '#5e584c', fontSize: 11 },
+          axisLabel: { color: '#8a8070' },
+          splitLine: { show: false },
+          axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } }
+      ],
+      series: [
+        { name: 'NAV', type: 'line', yAxisIndex: 0,
+          data: stNavNormalized,
+          smooth: true, symbol: 'circle', symbolSize: 6,
+          lineStyle: { width: 2.5, color: '#5a9ea8' },
+          itemStyle: { color: '#5a9ea8', borderColor: '#1a1f2e', borderWidth: 1 },
+          emphasis: { focus: 'series' },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+            { offset: 0, color: 'rgba(90,158,168,0.22)' },
+            { offset: 1, color: 'rgba(90,158,168,0.01)' }
+          ])},
+          markLine: { silent: true, symbol: 'none',
+            lineStyle: { color: '#5e584c', type: 'dashed' },
+            data: [{ yAxis: 1.0, label: { formatter: '初始', color: '#5e584c' } }] }
+        },
+        { name: '可信度', type: 'line', yAxisIndex: 1,
+          data: stCredSeries,
+          smooth: true, symbol: 'diamond', symbolSize: 5,
+          lineStyle: { width: 2, color: '#b8a8d4', type: 'dashed' },
+          itemStyle: { color: '#b8a8d4', borderColor: '#1a1f2e', borderWidth: 1 },
+          emphasis: { focus: 'series' },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+            { offset: 0, color: 'rgba(184,168,212,0.15)' },
+            { offset: 1, color: 'rgba(184,168,212,0.01)' }
+          ])}
+        }
+      ]
+    });
+
+    simtradeChart.on('click', function(params) {
+      if (!params || params.componentType !== 'series') return;
+      var idx = params.dataIndex;
+      if (idx === undefined) return;
+      var date = stDateLabels[idx];
+      var nav = stNavSeries[idx];
+      var cred = stCredSeries[idx];
+      var navChange = idx > 0 ? ((stNavSeries[idx] / stNavSeries[idx-1] - 1) * 100).toFixed(2) : '0.00';
+      var credChange = idx > 0 ? (stCredSeries[idx] - stCredSeries[idx-1]) : 0;
+      var credArrow = credChange > 0 ? '↑' : credChange < 0 ? '↓' : '→';
+      var navCls = navChange > 0 ? 'num-up' : navChange < 0 ? 'num-down' : '';
+      var credColor = cred >= 80 ? '#8ab89a' : cred >= 50 ? '#c4943a' : '#e0887a';
+      var html = '<div style="font-size:0.9em;line-height:2;color:#c4b99a;">' +
+        '<div style="margin-bottom:14px;color:#5e584c;">' + date + '</div>' +
+        '<div class="modal-stats">' +
+        '<div class="modal-stat"><div class="ms-label">NAV</div><div class="ms-value" style="color:#5a9ea8;">' + (nav / 10000).toFixed(2) + '万</div><div style="font-size:0.8em;color:#8a8070;">' + (nav / stInitCapital).toFixed(4) + 'x 初始</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">日变动</div><div class="ms-value ' + navCls + '">' + (navChange > 0 ? '+' : '') + navChange + '%</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">可信度</div><div class="ms-value" style="color:' + credColor + ';">' + cred + '</div><div style="font-size:0.8em;color:#8a8070;">' + credArrow + ' ' + Math.abs(credChange) + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">累计收益</div><div class="ms-value ' + ((nav/stInitCapital - 1) > 0 ? 'num-up' : 'num-down') + '">' + ((nav/stInitCapital - 1) * 100).toFixed(2) + '%</div></div>' +
+        '</div></div>';
+      showModal('模拟盘明细 — ' + date, html);
+    });
+
+    window.addEventListener('resize', function() { if (simtradeChart) simtradeChart.resize(); });
+  })();
+  {% endif %}
+
+  var trendScoreChart, trendFlowChart;
+
+  {% if has_trend %}
+  (function() {
+    var trendScores = {{ trend_scores | safe }};
+    var trendFlows = {{ trend_flows | safe }};
+    var trendNames = {{ trend_names | safe }};
+    var trendDates = {{ trend_dates | safe }};
+    var trendDetails = {{ trend_details | safe }};
+
+    var colors = ['#d4695a', '#d4894a', '#5a9ea8', '#6a9b7a', '#9a8ab8'];
+    var areaColors = ['rgba(212,105,90,0.22)', 'rgba(212,137,74,0.22)', 'rgba(90,158,168,0.22)', 'rgba(106,155,122,0.22)', 'rgba(154,138,184,0.22)'];
+
+    function buildTrendDetailHtml(sectorName, date, detail) {
+      if (!detail) return '<div style="color:#8a8070;">该日期暂无详细数据</div>';
+      var scoreColor = detail.score >= 65 ? '#e0887a' : detail.score >= 55 ? '#d4894a' : detail.score >= 45 ? '#5a9ea8' : '#8ab89a';
+      var kdjCross = detail.kdj_cross ? (' <span style="font-size:0.85em;color:' + (detail.kdj_cross === '金叉' ? '#e0887a' : '#8ab89a') + ';">' + detail.kdj_cross + '</span>') : '';
+      var macdCross = detail.macd_cross ? (' <span style="font-size:0.85em;color:' + (detail.macd_cross === '金叉' ? '#e0887a' : '#8ab89a') + ';">' + detail.macd_cross + '</span>') : '';
+      var adxColor = (detail.adx || 0) > 25 ? '#e0887a' : '#8a8070';
+      var maColor = detail.ma_align === '多头排列' ? '#e0887a' : detail.ma_align === '空头排列' ? '#8ab89a' : '#8a8070';
+      return '<div style="font-size:0.9em;line-height:2;color:#c4b99a;">' +
+        '<div style="margin-bottom:14px;color:#5e584c;">' + sectorName + ' · ' + date + '</div>' +
+        '<div class="modal-stats">' +
+        '<div class="modal-stat"><div class="ms-label">综合得分</div><div class="ms-value" style="color:' + scoreColor + ';">' + detail.score.toFixed(1) + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">资金流分</div><div class="ms-value">' + detail.flow_score.toFixed(1) + '</div><div style="font-size:0.7em;color:#8a8070;">净流入率 ' + (detail.inflow_rate > 0 ? '+' : '') + (detail.inflow_rate != null ? detail.inflow_rate.toFixed(2) + '%' : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">动量分</div><div class="ms-value">' + detail.momentum_score.toFixed(1) + '</div><div style="font-size:0.7em;color:#8a8070;">5日 ' + (detail.short_mom != null ? (detail.short_mom > 0 ? '+' : '') + detail.short_mom.toFixed(1) + '%' : '-') + ' | 20日 ' + (detail.medium_mom != null ? (detail.medium_mom > 0 ? '+' : '') + detail.medium_mom.toFixed(1) + '%' : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">量价分</div><div class="ms-value">' + detail.vol_score.toFixed(1) + '</div><div style="font-size:0.7em;color:#8a8070;">量比 ' + (detail.vol_ratio != null ? detail.vol_ratio.toFixed(2) : '-') + ' | 涨跌 ' + (detail.chg != null ? (detail.chg > 0 ? '+' : '') + detail.chg.toFixed(2) + '%' : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">RSI</div><div class="ms-value">' + (detail.rsi != null ? detail.rsi.toFixed(1) : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">KDJ</div><div class="ms-value">' + (detail.k != null ? detail.k.toFixed(1) + '/' + detail.d.toFixed(1) + '/' + detail.j.toFixed(1) : '-') + kdjCross + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">ADX</div><div class="ms-value" style="color:' + adxColor + ';">' + (detail.adx != null ? detail.adx.toFixed(1) : '-') + '</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">均线排列</div><div class="ms-value" style="color:' + maColor + ';">' + (detail.ma_align || '-') + '</div></div>' +
+        '</div>' +
+        '<div style="margin-top:14px;font-size:0.82em;color:#5e584c;display:flex;gap:6px;">' +
+        '<span onclick="navigateToSector(\'' + sectorName + '\');closeModal();" style="background:rgba(180,160,130,0.12);padding:6px 14px;border-radius:6px;cursor:pointer;color:#f0e9d8;">查看完整分析 →</span>' +
+        '</div></div>';
+    }
+
+    var tsDom = document.getElementById('chart-trend-score');
+    if (tsDom) {
+      trendScoreChart = echarts.init(tsDom);
+      var scoreSeries = trendNames.map(function(name, i) {
+        return {
+          name: name, type: 'line',
+          data: trendScores[name],
+          smooth: true, symbol: 'circle', symbolSize: 7,
+          lineStyle: { width: 2.5, color: colors[i] },
+          itemStyle: { color: colors[i], borderColor: '#1a1f2e', borderWidth: 1 },
+          emphasis: { focus: 'series' },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:areaColors[i]},{offset:1,color:'rgba(0,0,0,0)'}]) }
+        };
+      });
+      trendScoreChart.setOption({
+        ...chartTheme,
+        tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,27,36,0.95)', borderColor: 'rgba(180,160,130,0.15)', textStyle: { color: '#f0e9d8' } },
+        legend: { data: trendNames, bottom: 0, textStyle: { color: '#8a8070', fontSize: 11 }, icon: 'roundRect' },
+        grid: { left: '3%', right: '5%', bottom: '12%', containLabel: true },
+        xAxis: { type: 'category', data: trendDates, axisLabel: { color: '#8a8070' },
+                 axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+                 splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } } },
+        yAxis: { type: 'value', name: '综合得分',
+                 nameTextStyle: { color: '#5e584c', fontSize: 11 },
+                 axisLabel: { color: '#8a8070' },
+                 axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+                 splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } } },
+        series: scoreSeries
+      });
+      trendScoreChart.on('click', function(params) {
+        if (!params || !params.seriesName) return;
+        var idx = params.dataIndex;
+        if (idx === undefined) return;
+        var sectorName = params.seriesName;
+        var date = trendDates[idx];
+        var key = sectorName + '|' + date;
+        var detail = trendDetails[key];
+        showModal(sectorName + ' — ' + date, buildTrendDetailHtml(sectorName, date, detail));
+      });
+    }
+
+    var tfDom = document.getElementById('chart-trend-flow');
+    if (tfDom) {
+      trendFlowChart = echarts.init(tfDom);
+      var flowSeries = trendNames.map(function(name, i) {
+        return {
+          name: name, type: 'line',
+          data: trendFlows[name],
+          smooth: true, symbol: 'circle', symbolSize: 7,
+          lineStyle: { width: 2.5, color: colors[i] },
+          itemStyle: { color: colors[i], borderColor: '#1a1f2e', borderWidth: 1 },
+          emphasis: { focus: 'series' },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:areaColors[i]},{offset:1,color:'rgba(0,0,0,0)'}]) }
+        };
+      });
+      trendFlowChart.setOption({
+        ...chartTheme,
+        tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,27,36,0.95)', borderColor: 'rgba(180,160,130,0.15)', textStyle: { color: '#f0e9d8' }, valueFormatter: function(v) { return v != null ? v.toFixed(2) + '%' : '-'; } },
+        legend: { data: trendNames, bottom: 0, textStyle: { color: '#8a8070', fontSize: 11 }, icon: 'roundRect' },
+        grid: { left: '3%', right: '5%', bottom: '12%', containLabel: true },
+        xAxis: { type: 'category', data: trendDates, axisLabel: { color: '#8a8070' },
+                 axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+                 splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } } },
+        yAxis: { type: 'value', name: 'Net Inflow %',
+                 nameTextStyle: { color: '#5e584c', fontSize: 11 },
+                 axisLabel: { color: '#8a8070', formatter: '{value}%' },
+                 axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } },
+                 splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } } },
+        series: flowSeries
+      });
+      trendFlowChart.on('click', function(params) {
+        if (!params || !params.seriesName) return;
+        var idx = params.dataIndex;
+        if (idx === undefined) return;
+        var sectorName = params.seriesName;
+        var date = trendDates[idx];
+        var key = sectorName + '|' + date;
+        var detail = trendDetails[key];
+        showModal(sectorName + ' — ' + date, buildTrendDetailHtml(sectorName, date, detail));
+      });
+    }
+  })();
+  {% endif %}
+
+  function toggleDetail(row) {
+    var detailRow = row.nextElementSibling;
+    var isExpanded = row.classList.contains('expanded');
+    if (isExpanded) {
+      row.classList.remove('expanded');
+      if (detailRow && detailRow.classList.contains('detail-row')) detailRow.classList.remove('show');
+    } else {
+      row.classList.add('expanded');
+      if (detailRow && detailRow.classList.contains('detail-row')) {
+        detailRow.classList.add('show');
+        setTimeout(function() { detailRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 100);
+      }
+    }
+  }
+  window.toggleDetail = toggleDetail;
+
+  window.showHoldingDetail = function(sector) {
+    var holdingHistory = {{ st_holding_history | safe }};
+    var sectorData = holdingHistory[sector];
+    if (!sectorData || !sectorData.daily || !sectorData.daily.length) { alert('暂无' + sector + '的持仓历史数据'); return; }
+    var entries = sectorData.daily;
+
+    entries.sort(function(a, b) { return a.date.localeCompare(b.date); });
+    var dates = entries.map(function(e) { return e.date; });
+    var positions = entries.map(function(e) { return (e.invested / 10000).toFixed(1); });
+    var marketValues = entries.map(function(e) { return e.market_value != null ? +(e.market_value / 10000).toFixed(1) : null; });
+    var pnlPcts = entries.map(function(e) { return e.pnl_pct != null ? +e.pnl_pct.toFixed(2) : 0; });
+    var costBasis = entries.map(function(e) { return +(e.cost_basis / 10000).toFixed(1); });
+    var peakValue = entries.reduce(function(max, e) { return Math.max(max, (e.market_value || 0) / 10000); }, 0);
+
+    var latest = entries[entries.length - 1];
+    var firstEntry = entries[0];
+    var maxPos = Math.max.apply(null, positions.map(Number));
+    var minPos = Math.min.apply(null, positions.map(Number));
+
+    var pnlColor = (latest.pnl_pct || 0) > 0 ? '#d4695a' : '#6a9b7a';
+    var drawdown = latest.pct_from_market_peak;
+
+    var barColors = pnlPcts.map(function(v) { return v >= 0 ? '#d4695a' : '#6a9b7a'; });
+
+    var bodyHtml = '' +
+      '<div class="modal-stats" style="margin-bottom:12px;">' +
+      '<div class="modal-stat"><div class="ms-label">建仓日期</div><div class="ms-value">' + firstEntry.date + '</div></div>' +
+      '<div class="modal-stat"><div class="ms-label">持仓盈亏</div><div class="ms-value" style="color:' + pnlColor + ';">' + ((latest.pnl_pct || 0) > 0 ? '+' : '') + (latest.pnl_pct || 0).toFixed(2) + '%</div><div style="font-size:0.8em;color:#8a8070;">亏损额 ¥' + ((latest.invested - latest.cost_basis) / 10000).toFixed(1) + '万</div></div>' +
+      '<div class="modal-stat"><div class="ms-label">市场回撤</div><div class="ms-value" style="color:' + (drawdown < -3 ? '#d4695a' : '#6a9b7a') + ';">' + (drawdown != null ? drawdown.toFixed(2) + '%' : '-') + '</div><div style="font-size:0.8em;color:#8a8070;">距市场峰值</div></div>' +
+      '<div class="modal-stat"><div class="ms-label">仓位范围</div><div class="ms-value">' + minPos.toFixed(1) + ' ~ ' + maxPos.toFixed(1) + '万</div><div style="font-size:0.8em;color:#8a8070;">' + entries.length + '个日期</div></div>' +
+      '<div class="modal-stat"><div class="ms-label">最新赔率</div><div class="ms-value">' + (latest.odds != null ? latest.odds.toFixed(2) : '-') + '</div></div>' +
+      '</div>' +
+      '<div style="font-size:0.78em;color:#8a8070;margin-bottom:6px;font-family:var(--font-display);text-transform:uppercase;letter-spacing:1px;">市场价值 &amp; 仓位 (万)</div>' +
+      '<div id="holdingDetailChart" style="width:100%;height:280px;"></div>' +
+      '<div style="font-size:0.78em;color:#8a8070;margin:12px 0 6px;font-family:var(--font-display);text-transform:uppercase;letter-spacing:1px;">每期盈亏 (%)</div>' +
+      '<div id="holdingBarChart" style="width:100%;height:160px;"></div>';
+
+    var tooltipFormatter = function(params) {
+      var idx = params[0].dataIndex;
+      var e = entries[idx];
+      var pnlC = (e.pnl_pct || 0) >= 0 ? '#d4695a' : '#6a9b7a';
+      return '<div style="font-weight:600;margin-bottom:8px;color:#c9a84c;font-size:1.05em;">' + e.date + '</div>' +
+        '<div style="display:flex;justify-content:space-between;gap:20px;">' +
+        '<span>市场价值</span><span style="color:#5a9ea8;font-weight:600;">' + (e.market_value / 10000).toFixed(1) + '万</span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;gap:20px;">' +
+        '<span>仓位</span><span style="color:#9a8ab8;">' + (e.invested / 10000).toFixed(1) + '万</span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;gap:20px;">' +
+        '<span>成本</span><span style="color:#8a8070;">' + (e.cost_basis / 10000).toFixed(1) + '万</span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;gap:20px;margin-top:4px;">' +
+        '<span>盈亏</span><span style="color:' + pnlC + ';font-weight:600;">' + ((e.pnl_pct || 0) > 0 ? '+' : '') + (e.pnl_pct || 0).toFixed(2) + '%</span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;gap:20px;">' +
+        '<span>赔率</span><span>' + (e.odds != null ? e.odds.toFixed(2) : '-') + '</span>' +
+        '</div>' +
+        (e.pct_from_market_peak != null ? '<div style="display:flex;justify-content:space-between;gap:20px;">' +
+        '<span>距峰值</span><span style="color:' + (e.pct_from_market_peak < -3 ? '#d4695a' : '#6a9b7a') + ';">' + e.pct_from_market_peak.toFixed(2) + '%</span>' +
+        '</div>' : '');
+    };
+
+    var onClickChart = function(params) {
+      if (!params || params.dataIndex === undefined) return;
+      var idx = params.dataIndex;
+      var e = entries[idx];
+      var pnlC = (e.pnl_pct || 0) >= 0 ? '#d4695a' : '#6a9b7a';
+      var detailHtml = '<div style="font-size:0.92em;line-height:2.2;color:#c4b99a;">' +
+        '<div style="margin-bottom:14px;color:#c9a84c;font-weight:600;font-size:1.05em;">' + sector + ' · ' + e.date + '</div>' +
+        '<div class="modal-stats" style="margin-bottom:8px;">' +
+        '<div class="modal-stat"><div class="ms-label">市场价值</div><div class="ms-value" style="color:#5a9ea8;">' + (e.market_value / 10000).toFixed(1) + '万</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">仓位</div><div class="ms-value">' + (e.invested / 10000).toFixed(1) + '万</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">成本</div><div class="ms-value" style="color:#8a8070;">' + (e.cost_basis / 10000).toFixed(1) + '万</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">盈亏</div><div class="ms-value" style="color:' + pnlC + ';">' + ((e.pnl_pct || 0) > 0 ? '+' : '') + (e.pnl_pct || 0).toFixed(2) + '%</div></div>' +
+        '<div class="modal-stat"><div class="ms-label">赔率</div><div class="ms-value">' + (e.odds != null ? e.odds.toFixed(2) : '-') + '</div></div>' +
+        '</div></div>';
+      pushModal(sector + ' · 节点详情', detailHtml);
+    };
+
+    window._holdingChartData = {
+      dates: dates,
+      marketValues: marketValues,
+      positions: positions,
+      costBasis: costBasis,
+      pnlPcts: pnlPcts,
+      peakValue: peakValue,
+      tooltipFormatter: tooltipFormatter,
+      onClick: onClickChart
+    };
+
+    showModal(sector + ' · 持仓明细', bodyHtml);
+
+    setTimeout(function() {
+      var lineDom = document.getElementById('holdingDetailChart');
+      if (!lineDom) return;
+      var lineChart = echarts.init(lineDom);
+      lineChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'axis',
+          backgroundColor: 'rgba(22,27,36,0.96)',
+          borderColor: 'rgba(180,160,130,0.18)',
+          padding: [14, 18],
+          textStyle: { color: '#f0e9d8', fontSize: 12 },
+          formatter: tooltipFormatter
+        },
+        legend: { data: ['市场价值', '仓位', '成本线'], bottom: 0, textStyle: { color: '#8a8070', fontSize: 10 } },
+        grid: { left: '3%', right: '5%', bottom: '14%', top: '8%', containLabel: true },
+        xAxis: { type: 'category', data: dates, axisLabel: { color: '#8a8070', fontSize: 9, rotate: 20 }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } }, triggerEvent: true },
+        yAxis: { type: 'value', name: '万', nameTextStyle: { color: '#5e584c' }, axisLabel: { color: '#8a8070' }, splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+        series: [
+          { name: '市场价值', type: 'line', data: marketValues, smooth: true, symbol: 'circle', symbolSize: 7,
+            lineStyle: { width: 2.5, color: '#5a9ea8' }, itemStyle: { color: '#5a9ea8' },
+            emphasis: { focus: 'series', scale: 1.3 },
+            markLine: { silent: true, symbol: 'none', lineStyle: { color: '#8a8070', type: 'dashed', width: 1.5 }, data: [{ yAxis: peakValue, label: { formatter: '峰值 ' + peakValue.toFixed(1) + '万', color: '#8a8070' } }] } },
+          { name: '仓位', type: 'line', data: positions, smooth: true, symbol: 'diamond', symbolSize: 6,
+            lineStyle: { width: 2, color: '#9a8ab8', type: 'dashed' }, itemStyle: { color: '#9a8ab8' },
+            emphasis: { focus: 'series', scale: 1.3 } },
+          { name: '成本线', type: 'line', data: costBasis, smooth: false, symbol: 'none',
+            lineStyle: { width: 1, color: '#5e584c', type: 'dotted' } }
+        ]
+      });
+      lineChart.on('click', onClickChart);
+
+      var barDom = document.getElementById('holdingBarChart');
+      if (!barDom) return;
+      var barChart = echarts.init(barDom);
+      barChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,27,36,0.95)', borderColor: 'rgba(180,160,130,0.15)', textStyle: { color: '#f0e9d8' }, valueFormatter: function(v) { return v != null ? (v > 0 ? '+' : '') + v + '%' : '-'; } },
+        grid: { left: '3%', right: '3%', bottom: '8%', top: '5%', containLabel: true },
+        xAxis: { type: 'category', data: dates, axisLabel: { color: '#8a8070', fontSize: 8, rotate: 25 }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+        yAxis: { type: 'value', name: '%', axisLabel: { color: '#8a8070' }, splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
+        series: [{
+          type: 'bar', data: pnlPcts, barWidth: '55%',
+          itemStyle: { color: function(p) { return p.data >= 0 ? '#d4695a' : '#6a9b7a'; }, borderRadius: [3, 3, 0, 0] }
+        }]
+      });
+    }, 300);
+  };
+
+  window.toggleStopLog = function() {
+    var log = document.getElementById('stStopLog');
+    var arrow = document.getElementById('stStopArrow');
+    if (!log || !arrow) return;
+    if (log.style.display === 'none' || !log.style.display) {
+      log.style.display = 'block';
+      arrow.textContent = '▼';
+    } else {
+      log.style.display = 'none';
+      arrow.textContent = '▶';
+    }
+  };
+
+  function doSearch() {
+    var input = document.getElementById('searchInput');
+    var result = document.getElementById('searchResult');
+    var hint = document.getElementById('searchHint');
+    if (!input || !result) return;
+    var query = input.value.trim().toLowerCase();
+    if (!query) { result.textContent = ''; hint.style.display = 'none'; return; }
+    var rows = document.querySelectorAll('tr.sector-row');
+    var found = null;
+    rows.forEach(function(r) {
+      var nameCell = r.cells[1];
+      var name = nameCell ? nameCell.textContent.trim() : '';
+      var detailRow = r.nextElementSibling;
+      var detailText = detailRow ? detailRow.textContent.toLowerCase() : '';
+      if (name.toLowerCase().includes(query) || detailText.includes(query)) {
+        found = r;
+      }
+    });
+    if (found) {
+      result.textContent = '已找到: ' + found.cells[1].textContent.trim();
+      result.style.color = '#c4943a';
+      hint.style.display = 'block';
+      hint.textContent = '按下 Enter 跳转至匹配行';
+    } else {
+      result.textContent = '未找到匹配项';
+      result.style.color = '#e0887a';
+      hint.style.display = 'none';
+    }
+  }
+  window.doSearch = doSearch;
+  window.clearSearch = function() {
+    var input = document.getElementById('searchInput');
+    var result = document.getElementById('searchResult');
+    var hint = document.getElementById('searchHint');
+    if (input) input.value = '';
+    if (result) result.textContent = '';
+    if (hint) hint.style.display = 'none';
+  };
+  document.getElementById('searchInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      var query = this.value.trim().toLowerCase();
+      if (!query) return;
+      var rows = document.querySelectorAll('tr.sector-row');
+      rows.forEach(function(r) {
+        var nameCell = r.cells[1];
+        var name = nameCell ? nameCell.textContent.trim() : '';
+        if (name.toLowerCase().includes(query)) {
+          var panel = document.getElementById('p-table');
+          if (panel) panel.scrollIntoView({ behavior: 'smooth' });
+          setTimeout(function() {
+            r.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            var detailRow = r.nextElementSibling;
+            if (!r.classList.contains('expanded')) {
+              r.classList.add('expanded');
+              if (detailRow && detailRow.classList.contains('detail-row')) detailRow.classList.add('show');
+            }
+          }, 300);
+        }
+      });
+    }
+  });
+
+  (function setupPageDots() {
+    var dotsEl = document.getElementById('pageDots');
+    if (!dotsEl) return;
+    var panels = document.querySelectorAll('.snap-panel');
+    var dotLabels = ['Home', 'Score', 'Sim', 'Backtest', 'Map', 'Trend', 'Flow', 'Rank'];
+    panels.forEach(function(panel, i) {
+      var dot = document.createElement('div');
+      dot.className = 'page-dot';
+      dot.title = dotLabels[i] || ('Panel ' + (i + 1));
+      dot.addEventListener('click', function() {
+        panel.scrollIntoView({ behavior: 'smooth' });
+      });
+      dotsEl.appendChild(dot);
+    });
+
+    var dots = dotsEl.querySelectorAll('.page-dot');
+    var observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (!entry.isIntersecting) return;
+        var idx = Array.from(panels).indexOf(entry.target);
+        dots.forEach(function(d, i) { d.classList.toggle('active', i === idx); });
+      });
+    }, { threshold: 0.4 });
+    panels.forEach(function(panel) { observer.observe(panel); });
+  })();
+
+})();
+</script>
+</body>
+</html>
+
