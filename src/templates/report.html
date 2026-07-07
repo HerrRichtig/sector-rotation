@@ -799,14 +799,24 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
           </div>
 
           <div class="note-title">当前持仓 ({{ st_last_date }})</div>
+          {% if not st_return_data_complete %}
+          <div class="alert alert-warning" style="margin-bottom:10px;">
+            {{ st_missing_returns_count }} 个持仓缺少当日历史K线，今日涨跌未计入；下表“累计盈亏”仅反映已有行情数据。
+          </div>
+          {% endif %}
           <table class="st-holdings-table" id="stHoldingsTable">
-            <tr><th>板块</th><th>持仓天数</th><th>ETF</th><th>投入</th><th>盈亏</th><th>赔率</th></tr>
+            <tr><th>板块</th><th>持仓天数</th><th>ETF</th><th>投入</th><th>今日涨跌</th><th>累计盈亏</th><th>赔率</th></tr>
             {% for h in st_holdings %}
             <tr class="st-holding-row clickable" onclick="showHoldingDetail('{{ h.sector }}')" title="点击查看投资明细">
               <td>{{ h.sector }}</td>
               <td><span style="color:#c9a84c;font-weight:600;">{{ h.holding_days }}天</span></td>
               <td>{{ h.etf }}({{ h.etf_name }})</td>
               <td>{{ "%.0f"|format(h.invested / 10000) }}万</td>
+              {% if h.return_available %}
+              <td class="{{ 'num-up' if h.daily_return_pct > 0 else 'num-down' }}">{{ "%+.1f"|format(h.daily_return_pct) }}%</td>
+              {% else %}
+              <td><span class="alert alert-warning">缺失</span></td>
+              {% endif %}
               <td class="{{ 'num-up' if h.pnl_pct > 0 else 'num-down' }}">{{ "%+.1f"|format(h.pnl_pct) }}%</td>
               <td>{{ "%.2f"|format(h.odds) }}</td>
             </tr>
@@ -911,7 +921,96 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
 </section>
 {% endif %}
 
-<!-- ===== Panel 5: Scatter ===== -->
+<!-- ===== Panel 5: Cycle Trend ===== -->
+{% if has_cycle_trend %}
+<section class="snap-panel" id="p-cycle-trend">
+  <div class="panel-inner">
+    <div class="section-eyebrow">Cycle Validation</div>
+    <div class="section-headline">20日周期趋势模型</div>
+    <div class="gold-divider"></div>
+    <div class="section-subhead">递进确认窗口 3→5→7→9 日；KDJ 权重逐步下降，RSI 权重逐步上升，仅用于确认上涨趋势，不判断入场时机</div>
+
+    <div class="split-layout">
+      <div class="split-left">
+        <div class="note-card">
+          <div class="bt-mini-grid" style="margin-bottom:14px;">
+            <div class="bt-mini-card">
+              <div class="bt-label">滚动窗口</div>
+              <div class="bt-value" style="color:#5a9ea8;">{{ cycle_total_rolling_windows|default(0) }}</div>
+              <div class="bt-sub">20日样本</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">观察样本</div>
+              <div class="bt-value" style="color:#c4943a;">{{ cycle_observed_records }}</div>
+              <div class="bt-sub">分数 ≥ 55</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">确认样本</div>
+              <div class="bt-value" style="color:#e0887a;">{{ cycle_confirmed_records }}</div>
+              <div class="bt-sub">分数 ≥ 70</div>
+            </div>
+            <div class="bt-mini-card">
+              <div class="bt-label">成功率</div>
+              <div class="bt-value {{ 'num-up' if cycle_success_rate|default(0) >= 50 else 'num-down' }}">{{ "%.1f"|format(cycle_success_rate|default(0)) }}%</div>
+              <div class="bt-sub">确认后收益为正</div>
+            </div>
+          </div>
+          <div class="note-title">模型口径</div>
+          <b>滚动扫描</b>：对每个板块完整历史 K 线逐日滑动 20 日窗口，再在每个窗口内做递进确认。<br>
+          <b>递进确认</b>：依次观察 3、5、7、9 日窗口，判断上涨趋势是否逐步被确认。<br>
+          <b>权重变化</b>：3日 KDJ/RSI 为 80%/20%，5日为 70%/30%，7日为 55%/45%，9日为 40%/60%。<br>
+          <b>累加确认</b>：趋势确认分 = 基础分 + 阶段累加奖励 + 超买/超卖风险修正。<br>
+          <b>收益验证</b>：首次确认日到20日窗口结束的收益用于历史校准评分系统是否符合交易目标。<br>
+          <b>风险识别</b>：KDJ 高位、J 值过热、RSI 超买/超卖会作为风险状态展示，不直接等同交易信号。<br>
+          <b>模型边界</b>：该模型只确认上涨趋势，不判断入场价、退出价、持有期收益，也不驱动 ETF 模拟盘。<br>
+          <b>隔离原则</b>：该模型独立输出，不替换旧综合评分、旧回测和 ETF 模拟盘。
+        </div>
+      </div>
+      <div class="split-right">
+        <div class="note-title" style="margin-bottom:10px;">当前最新窗口</div>
+        <div class="table-wrap" style="max-height:260px; overflow:auto; margin-bottom:18px;">
+          <table>
+            <tr><th>板块</th><th>3日</th><th>5日</th><th>7日</th><th>9日</th><th>确认日</th><th>确认后收益</th><th>趋势确认分</th><th>状态</th></tr>
+            {% for r in cycle_top_records %}
+            <tr>
+              <td>{{ r.sector }}</td>
+              <td>{{ "%.1f"|format(r.stage_scores.get('3', {}).get('stage_score', 0)) }}</td>
+              <td>{{ "%.1f"|format(r.stage_scores.get('5', {}).get('stage_score', 0)) }}</td>
+              <td>{{ "%.1f"|format(r.stage_scores.get('7', {}).get('stage_score', 0)) }}</td>
+              <td>{{ "%.1f"|format(r.stage_scores.get('9', {}).get('stage_score', 0)) }}</td>
+              <td>{{ r.first_confirm_date|default('-', true) }}</td>
+              <td class="{{ 'num-up' if r.forward_return_pct|default(0) > 0 else 'num-down' if r.forward_return_pct|default(0) < 0 else '' }}">{% if r.forward_return_pct is not none %}{{ "%+.2f"|format(r.forward_return_pct) }}%{% else %}-{% endif %}</td>
+              <td>{{ "%.1f"|format(r.trend_score) }}</td>
+              <td>{% if r.trend_state == '强上涨趋势' %}<span class="alert alert-info">强上涨趋势</span>{% elif r.trend_state == '上涨趋势确认' %}<span class="alert">上涨趋势确认</span>{% elif r.trend_state == '趋势观察' %}<span class="alert alert-warning">趋势观察</span>{% else %}<span class="alert alert-warning">趋势不成立</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </div>
+        <div class="note-title" style="margin-bottom:10px;">历史滚动窗口 Top 10</div>
+        <div class="table-wrap" style="max-height:260px; overflow:auto;">
+          <table>
+            <tr><th>板块</th><th>窗口开始</th><th>窗口结束</th><th>确认日</th><th>确认后收益</th><th>成功</th><th>趋势确认分</th><th>状态</th></tr>
+            {% for r in cycle_top_rolling_records %}
+            <tr>
+              <td>{{ r.sector }}</td>
+              <td>{{ r.window_start }}</td>
+              <td>{{ r.window_end }}</td>
+              <td>{{ r.first_confirm_date|default('-', true) }}</td>
+              <td class="{{ 'num-up' if r.forward_return_pct|default(0) > 0 else 'num-down' if r.forward_return_pct|default(0) < 0 else '' }}">{% if r.forward_return_pct is not none %}{{ "%+.2f"|format(r.forward_return_pct) }}%{% else %}-{% endif %}</td>
+              <td>{% if r.success %}<span class="alert">是</span>{% else %}<span class="alert alert-warning">否</span>{% endif %}</td>
+              <td>{{ "%.1f"|format(r.trend_score) }}</td>
+              <td>{% if r.trend_state == '强上涨趋势' %}<span class="alert alert-info">强上涨趋势</span>{% elif r.trend_state == '上涨趋势确认' %}<span class="alert">上涨趋势确认</span>{% elif r.trend_state == '趋势观察' %}<span class="alert alert-warning">趋势观察</span>{% else %}<span class="alert alert-warning">趋势不成立</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ===== Panel 6: Scatter ===== -->
 <section class="snap-panel" id="p-scatter">
   <div class="panel-inner">
     <div class="section-eyebrow">Momentum Map</div>
@@ -1023,7 +1122,7 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
       <th>排名</th><th>行业</th><th>类型</th><th>综合得分</th><th>资金流分</th><th>动量分</th><th>量价分</th>
       <th>净流入率%</th><th>连续流入</th>
       <th>短期动量%</th><th>中期动量%</th><th>RSI</th><th>K/D/J</th><th>MACD</th><th>ADX</th><th>均线</th>
-      <th>量比</th><th>价量配合</th>
+      <th>量比</th><th>涨跌幅</th><th>价量配合</th>
     </tr>
     </thead>
     <tbody>
@@ -1076,8 +1175,15 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
       </td>
       <td>{{ "%.1f"|format(s.get("量比")) if s.get("量比") is not none else "-" }}</td>
       <td>
+        {% set chg = s.get("涨跌幅") %}
+        {% if not s.get("涨跌幅可用", True) %}<span class="alert alert-warning">缺失</span>
+        {% elif chg is not none %}<span class="{{ 'num-up' if chg > 0 else 'num-down' }}">{{ "%.2f"|format(chg) }}%</span>
+        {% else %}-{% endif %}
+      </td>
+      <td>
         {% set coord = s.get("价量配合度") %}
-        {% if coord is not none %}
+        {% if not s.get("量价配合可用", True) %}<span class="alert alert-warning">缺失</span>
+        {% elif coord is not none %}
           {% if coord > 0 %}<span class="alert alert-info">配合</span>
           {% elif coord < 0 %}<span class="alert alert-warn">背离</span>
           {% else %}<span class="alert">中性</span>{% endif %}
@@ -1085,7 +1191,7 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
       </td>
     </tr>
     <tr class="detail-row">
-      <td colspan="19">
+      <td colspan="20">
         <div class="detail-panel">
           <span class="detail-outlook {{ adv.advice_label }}">{{ adv.advice_summary }}</span>
           <div class="detail-grid">
@@ -1218,7 +1324,7 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
               grid: { left: '3%', right: '3%', bottom: '8%', top: '5%', containLabel: true },
               xAxis: { type: 'category', data: d.dates, axisLabel: { color: '#8a8070', fontSize: 8, rotate: 25 }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
               yAxis: { type: 'value', name: '%', axisLabel: { color: '#8a8070' }, splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
-              series: [{ type: 'bar', data: d.pnlPcts, barWidth: '55%', itemStyle: { color: function(p) { return p.data >= 0 ? '#d4695a' : '#6a9b7a'; }, borderRadius: [3, 3, 0, 0] } }]
+              series: [{ type: 'bar', data: d.periodPcts, barWidth: '55%', itemStyle: { color: function(p) { return p.data == null ? '#5e584c' : (p.data >= 0 ? '#d4695a' : '#6a9b7a'); }, borderRadius: [3, 3, 0, 0] } }]
             });
           }
         }, 250);
@@ -1887,7 +1993,7 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
     var dates = entries.map(function(e) { return e.date; });
     var positions = entries.map(function(e) { return (e.invested / 10000).toFixed(1); });
     var marketValues = entries.map(function(e) { return e.market_value != null ? +(e.market_value / 10000).toFixed(1) : null; });
-    var pnlPcts = entries.map(function(e) { return e.pnl_pct != null ? +e.pnl_pct.toFixed(2) : 0; });
+    var periodPcts = entries.map(function(e) { return e.daily_return_pct != null ? +e.daily_return_pct.toFixed(2) : null; });
     var costBasis = entries.map(function(e) { return +(e.cost_basis / 10000).toFixed(1); });
     var peakValue = entries.reduce(function(max, e) { return Math.max(max, (e.market_value || 0) / 10000); }, 0);
 
@@ -1899,12 +2005,12 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
     var pnlColor = (latest.pnl_pct || 0) > 0 ? '#d4695a' : '#6a9b7a';
     var drawdown = latest.pct_from_market_peak;
 
-    var barColors = pnlPcts.map(function(v) { return v >= 0 ? '#d4695a' : '#6a9b7a'; });
+    var barColors = periodPcts.map(function(v) { return v == null ? '#5e584c' : (v >= 0 ? '#d4695a' : '#6a9b7a'); });
 
     var bodyHtml = '' +
       '<div class="modal-stats" style="margin-bottom:12px;">' +
       '<div class="modal-stat"><div class="ms-label">建仓日期</div><div class="ms-value">' + firstEntry.date + '</div></div>' +
-      '<div class="modal-stat"><div class="ms-label">持仓盈亏</div><div class="ms-value" style="color:' + pnlColor + ';">' + ((latest.pnl_pct || 0) > 0 ? '+' : '') + (latest.pnl_pct || 0).toFixed(2) + '%</div><div style="font-size:0.8em;color:#8a8070;">亏损额 ¥' + ((latest.invested - latest.cost_basis) / 10000).toFixed(1) + '万</div></div>' +
+      '<div class="modal-stat"><div class="ms-label">累计盈亏</div><div class="ms-value" style="color:' + pnlColor + ';">' + ((latest.pnl_pct || 0) > 0 ? '+' : '') + (latest.pnl_pct || 0).toFixed(2) + '%</div><div style="font-size:0.8em;color:#8a8070;">当日涨跌 ' + (latest.return_available === false ? '缺失' : (((latest.daily_return_pct || 0) > 0 ? '+' : '') + (latest.daily_return_pct || 0).toFixed(2) + '%')) + '</div></div>' +
       '<div class="modal-stat"><div class="ms-label">市场回撤</div><div class="ms-value" style="color:' + (drawdown < -3 ? '#d4695a' : '#6a9b7a') + ';">' + (drawdown != null ? drawdown.toFixed(2) + '%' : '-') + '</div><div style="font-size:0.8em;color:#8a8070;">距市场峰值</div></div>' +
       '<div class="modal-stat"><div class="ms-label">仓位范围</div><div class="ms-value">' + minPos.toFixed(1) + ' ~ ' + maxPos.toFixed(1) + '万</div><div style="font-size:0.8em;color:#8a8070;">' + entries.length + '个日期</div></div>' +
       '<div class="modal-stat"><div class="ms-label">最新赔率</div><div class="ms-value">' + (latest.odds != null ? latest.odds.toFixed(2) : '-') + '</div></div>' +
@@ -1961,7 +2067,7 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
       marketValues: marketValues,
       positions: positions,
       costBasis: costBasis,
-      pnlPcts: pnlPcts,
+      periodPcts: periodPcts,
       peakValue: peakValue,
       tooltipFormatter: tooltipFormatter,
       onClick: onClickChart
@@ -2011,8 +2117,8 @@ tr.detail-row td { padding: 0; border-bottom: 1px solid var(--border-card); }
         xAxis: { type: 'category', data: dates, axisLabel: { color: '#8a8070', fontSize: 8, rotate: 25 }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
         yAxis: { type: 'value', name: '%', axisLabel: { color: '#8a8070' }, splitLine: { lineStyle: { color: 'rgba(180,160,130,0.08)', type: 'dashed' } }, axisLine: { lineStyle: { color: 'rgba(180,160,130,0.15)' } } },
         series: [{
-          type: 'bar', data: pnlPcts, barWidth: '55%',
-          itemStyle: { color: function(p) { return p.data >= 0 ? '#d4695a' : '#6a9b7a'; }, borderRadius: [3, 3, 0, 0] }
+          type: 'bar', data: periodPcts, barWidth: '55%',
+          itemStyle: { color: function(p) { return p.data == null ? '#5e584c' : (p.data >= 0 ? '#d4695a' : '#6a9b7a'); }, borderRadius: [3, 3, 0, 0] }
         }]
       });
     }, 300);

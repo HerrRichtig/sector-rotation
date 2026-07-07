@@ -30,8 +30,9 @@ PROJECT_ROOT = Path(__file__).parent.parent
 
 class Reporter:
     def __init__(self):
+        self.project_root = PROJECT_ROOT
         self.template_dir = Path(__file__).parent / "templates"
-        self.output_dir = PROJECT_ROOT / "reports"
+        self.output_dir = self.project_root / "reports"
         self.env = Environment(loader=FileSystemLoader(str(self.template_dir)))
 
     def load_scores(self, date_str):
@@ -94,6 +95,32 @@ class Reporter:
                 return json.load(f)
         except Exception:
             return {}
+
+    def load_cycle_trend_context(self):
+        cycle_file = self.project_root / "data" / "backtest" / "cycle_trend_result.json"
+        if not cycle_file.exists():
+            return {"has_cycle_trend": False}
+        with open(cycle_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        latest_records = data.get("latest_records", data.get("records", []))
+        rolling_records = data.get("rolling_records", data.get("records", []))
+        top_latest_records = sorted(latest_records, key=lambda x: x.get("trend_score", 0) or 0, reverse=True)[:10]
+        top_rolling_records = sorted(rolling_records, key=lambda x: x.get("trend_score", 0) or 0, reverse=True)[:10]
+        return {
+            "has_cycle_trend": True,
+            "cycle_window_days": data.get("window_days", 20),
+            "cycle_progressive_windows": data.get("progressive_windows", [3, 5, 7, 9]),
+            "cycle_stage_weights": data.get("stage_weights", {}),
+            "cycle_total_sectors": data.get("total_sectors", len(latest_records)),
+            "cycle_total_rolling_windows": data.get("total_rolling_windows", len(rolling_records)),
+            "cycle_observed_records": data.get("observed_records", 0),
+            "cycle_confirmed_records": data.get("confirmed_records", 0),
+            "cycle_successful_records": data.get("successful_records", 0),
+            "cycle_success_rate": data.get("success_rate", 0),
+            "cycle_avg_forward_return": data.get("avg_forward_return_pct", 0),
+            "cycle_top_records": top_latest_records,
+            "cycle_top_rolling_records": top_rolling_records,
+        }
 
     def load_trend_data(self, top_n=5):
         history_dir = PROJECT_ROOT / "data" / "history"
@@ -481,6 +508,7 @@ class Reporter:
         result = {
             "date": date_str,
             "scores": scores,
+            **self.load_cycle_trend_context(),
             "sector_map": json.dumps(sector_map, ensure_ascii=False),
             "top5": top5,
             "bot5": bot5,
@@ -554,6 +582,9 @@ class Reporter:
                     holding_days = sum(1 for d in all_trade_dates if entry_date <= d <= last_trade_date)
                     h["holding_days"] = holding_days
                 result["st_holdings"] = last_day["holdings"]
+                result["st_missing_returns"] = last_day.get("missing_returns", [])
+                result["st_return_data_complete"] = last_day.get("return_data_complete", True)
+                result["st_missing_returns_count"] = len(result["st_missing_returns"])
                 result["st_last_nav"] = last_day.get("nav", 0)
                 result["st_last_pnl_pct"] = last_day.get("pnl_pct", 0)
                 result["st_last_credibility"] = last_day.get("credibility", 0)
@@ -585,6 +616,8 @@ class Reporter:
                         "market_value": h.get("market_value", h["invested"]),
                         "market_peak": h.get("market_peak", h["invested"]),
                         "pct_from_market_peak": h.get("pct_from_market_peak", 0),
+                        "daily_return_pct": h.get("daily_return_pct"),
+                        "return_available": h.get("return_available", True),
                         "odds": h["odds"],
                     })
             for name in holding_history:
@@ -638,6 +671,9 @@ class Reporter:
         return out_file
 
     def open_report(self, filepath):
+        if os.environ.get("CI") or os.environ.get("TRAE_RUNTIME"):
+            logger.info("Report auto-open skipped in non-interactive environment")
+            return
         if filepath and filepath.exists():
             webbrowser.open(f"file://{filepath.resolve()}")
             logger.info("Report opened in browser")

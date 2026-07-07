@@ -37,6 +37,18 @@ def load_config():
 
 
 class Engine:
+    @staticmethod
+    def _deduplicate_by_industry(df):
+        if df is None or len(df) == 0 or "行业" not in df.columns:
+            return df
+        before = len(df)
+        deduped = df.drop_duplicates(subset=["行业"], keep="first").copy()
+        removed = before - len(deduped)
+        if removed > 0:
+            duplicated = df.loc[df["行业"].duplicated(keep=False), "行业"].dropna().astype(str).unique().tolist()
+            logger.warning(f"Removed {removed} duplicate industry rows before scoring: {duplicated}")
+        return deduped
+
     def __init__(self, config=None):
         self.config = config or load_config()
         e = self.config["engine"]
@@ -104,10 +116,11 @@ class Engine:
         cf_path = self.data_raw / date_str / "fund_flow_concept.csv"
         if cf_path.exists():
             cf = pd.read_csv(cf_path)
+            cf = self._deduplicate_by_industry(cf)
             cf["类型"] = "概念"
             merged = pd.concat([merged, cf], ignore_index=True)
 
-        return merged
+        return self._deduplicate_by_industry(merged)
 
     def load_sector_history(self, industry_name, code, lookback_days=60, target_date=None):
         hist_file = self.data_history / f"{code}_{industry_name}.csv"
@@ -552,8 +565,9 @@ class Engine:
             name = row.get("行业", row.get("板块", ""))
             chg_raw = row.get("涨跌幅")
             if pd.isna(chg_raw) or chg_raw is None:
-                chg_raw = row.get("行业-涨跌幅", 0)
-            chg = float(chg_raw or 0)
+                chg_raw = row.get("行业-涨跌幅", np.nan)
+            chg = np.nan if pd.isna(chg_raw) else float(chg_raw)
+            chg_available = not pd.isna(chg)
             vol_today = float(row.get("总成交量", 0) or 0) * 1_000_000
 
             vol_ratio = None
@@ -569,7 +583,9 @@ class Engine:
                     avg_vol_20 = hdf["成交量"].tail(self.vol_anomaly_win).mean()
                     vol_anomaly = (vol_today - avg_vol_20) / avg_vol_20 if avg_vol_20 > 0 else 0
 
-            if chg > 0 and (vol_ratio is not None and vol_ratio > 1):
+            if not chg_available:
+                coordination = np.nan
+            elif chg > 0 and (vol_ratio is not None and vol_ratio > 1):
                 coordination = 1
             elif chg > 0:
                 coordination = -0.5
@@ -581,8 +597,10 @@ class Engine:
             results.append({
                 "行业": name,
                 "涨跌幅": chg,
+                "涨跌幅可用": chg_available,
                 "量比": round(vol_ratio, 2) if vol_ratio is not None else None,
                 "价量配合度": coordination,
+                "量价配合可用": not pd.isna(coordination),
                 "成交量异动": round(vol_anomaly, 2) if vol_anomaly is not None else None,
                 "类型": row.get("类型", "行业"),
             })
@@ -594,9 +612,14 @@ class Engine:
             else:
                 df[f"{col}_位次"] = 50.0
 
-        coord_min, coord_max = df["价量配合度"].min(), df["价量配合度"].max()
-        if coord_max - coord_min > 0:
-            df["配合度归一化"] = (df["价量配合度"] - coord_min) / (coord_max - coord_min) * 100
+        valid_coord = df["价量配合度"].dropna()
+        if len(valid_coord) > 0:
+            coord_min, coord_max = valid_coord.min(), valid_coord.max()
+            if coord_max - coord_min > 0:
+                df["配合度归一化"] = (df["价量配合度"] - coord_min) / (coord_max - coord_min) * 100
+                df["配合度归一化"] = df["配合度归一化"].fillna(50.0)
+            else:
+                df["配合度归一化"] = 50.0
         else:
             df["配合度归一化"] = 50.0
 
@@ -611,11 +634,18 @@ class Engine:
     # 2.6 综合评分
     # ==========================================
     def _calc_composite(self, df_cf, df_mom, df_tech, df_vp):
+        df_cf = self._deduplicate_by_industry(df_cf)
+        df_mom = self._deduplicate_by_industry(df_mom)
+        df_tech = self._deduplicate_by_industry(df_tech)
+        df_vp = self._deduplicate_by_industry(df_vp)
         df_mom_merge = df_mom[["行业", "短期RPS", "中期RPS", "加速度位次",
                                 "短期动量", "中期动量", "加速度"]].copy()
         merged = df_cf.merge(df_mom_merge, on="行业", how="left")
         merged = merged.merge(df_tech, on="行业", how="left")
-        df_vp_merge = df_vp[["行业", "量价分", "涨跌幅", "量比", "价量配合度", "成交量异动"]].copy()
+        for col, default in [("涨跌幅可用", True), ("量价配合可用", True)]:
+            if col not in df_vp.columns:
+                df_vp[col] = default
+        df_vp_merge = df_vp[["行业", "量价分", "涨跌幅", "涨跌幅可用", "量比", "价量配合度", "量价配合可用", "成交量异动"]].copy()
         merged = merged.merge(df_vp_merge, on="行业", how="left",
                               suffixes=("", "_vp"))
 
@@ -771,7 +801,7 @@ class Engine:
             "均线排列", "MA5", "MA10", "MA20", "MA60", "MA排列信号",
             "BOLL位置", "BOLL上轨", "BOLL中轨", "BOLL下轨", "BOLL带宽",
             "OBV趋势", "OBV信号", "CCI", "CCI信号",
-            "涨跌幅", "量比", "价量配合度", "成交量异动",
+            "涨跌幅", "涨跌幅可用", "量比", "价量配合度", "量价配合可用", "成交量异动",
             "数据充足",
         ]
         available_cols = [c for c in output_cols if c in df_scores.columns]

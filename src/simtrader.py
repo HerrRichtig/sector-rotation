@@ -92,11 +92,36 @@ class SimTrader:
             return None
         return round((current_close / prev_close - 1) * 100, 6)
 
+    def load_raw_summary_return_map(self, date_str):
+        ret_map = {}
+        for filename in ["sector_summary.csv", "fund_flow_concept.csv"]:
+            raw_file = self.raw_dir / date_str / filename
+            if not raw_file.exists():
+                continue
+            df = pd.read_csv(raw_file)
+            name_col = "板块" if "板块" in df.columns else "行业" if "行业" in df.columns else None
+            if name_col is None or "涨跌幅" not in df.columns:
+                continue
+            for _, row in df.iterrows():
+                name = str(row.get(name_col, "")).strip()
+                if not name:
+                    continue
+                try:
+                    ret_map[name] = round(float(row.get("涨跌幅")), 6)
+                except (TypeError, ValueError):
+                    continue
+        return ret_map
+
     def load_returns_map(self, prev_date, date_str):
         ret_map = {}
+        raw_map = self.load_raw_summary_return_map(date_str)
+        self.raw_return_fallbacks = set()
         for hist_file in self.history_dir.glob("*.csv"):
             sector_name = hist_file.stem.split("_", 1)[1] if "_" in hist_file.stem else hist_file.stem
             value = self._load_history_return(sector_name, prev_date, date_str)
+            if value is None and sector_name in raw_map:
+                value = raw_map[sector_name]
+                self.raw_return_fallbacks.add(sector_name)
             if value is not None:
                 ret_map[sector_name] = value
         return ret_map
@@ -126,6 +151,14 @@ class SimTrader:
         cf = (s.get("资金流分") or 0) / 100
         odds = composite * 0.3 + mom * 0.25 + adx * 0.25 + ((100 - rsi) / 50) * cf * 0.2
         return _clamp(odds, self.ODDS_FLOOR, self.ODDS_CAP)
+
+    @staticmethod
+    def calc_holding_pnl_pct(holding):
+        cost_basis = float(holding.get("cost_basis", 0) or 0)
+        if cost_basis <= 0:
+            return 0.0
+        market_value = float(holding.get("market_value", holding.get("invested", 0)) or 0)
+        return round((market_value / cost_basis - 1) * 100, 2)
 
     def run(self):
         score_dates = sorted([d.name for d in self.history_dir.iterdir()
@@ -159,10 +192,22 @@ class SimTrader:
             name_set = {s["行业"] for s in scores}
 
             today_return = 0.0
+            missing_returns = []
+            raw_return_fallbacks = set()
             ret_map = self.load_returns_map(trade_dates[i - 1], date_str) if i > 0 else {}
+            if i > 0:
+                raw_return_fallbacks = set(getattr(self, "raw_return_fallbacks", set()))
             for name in list(holdings.keys()):
                 h = holdings[name]
-                chg_pct = ret_map.get(name, 0)
+                if i > 0 and name not in ret_map:
+                    chg_pct = 0
+                    h["return_available"] = False
+                    h["daily_return_pct"] = None
+                    missing_returns.append(name)
+                else:
+                    chg_pct = ret_map.get(name, 0)
+                    h["return_available"] = True
+                    h["daily_return_pct"] = round(chg_pct, 6)
 
                 h["market_value"] *= (1 + chg_pct / 100)
                 h["market_peak"] = max(h["market_peak"], h["market_value"])
@@ -198,6 +243,8 @@ class SimTrader:
                             "entry_market_value": invest,
                             "entry_date": date_str,
                             "odds": round(odds, 2),
+                            "return_available": True,
+                            "daily_return_pct": 0.0,
                         }
                         cash -= invest
                         held_set.add(name)
@@ -325,6 +372,10 @@ class SimTrader:
                 "pnl_pct": round(today_pnl_pct, 2),
                 "credibility": credibility,
                 "positions": len(holdings),
+                "missing_returns": missing_returns,
+                "return_data_complete": len(missing_returns) == 0,
+                "raw_return_fallbacks": sorted(raw_return_fallbacks),
+                "used_raw_return_fallback": len(raw_return_fallbacks) > 0,
                 "holdings": [
                     {
                         "sector": h["sector"],
@@ -336,7 +387,9 @@ class SimTrader:
                         "market_value": round(h["market_value"], 2),
                         "market_peak": round(h["market_peak"], 2),
                         "pct_from_market_peak": h.get("pct_from_market_peak", 0),
-                        "pnl_pct": round((h["invested"] / h["cost_basis"] - 1) * 100, 2),
+                        "pnl_pct": self.calc_holding_pnl_pct(h),
+                        "daily_return_pct": h.get("daily_return_pct"),
+                        "return_available": h.get("return_available", True),
                         "odds": h["odds"],
                     }
                     for h in holdings.values()

@@ -208,12 +208,25 @@ class Collector:
         logger.info(f"Sector summary saved: {out_file} ({len(df)} rows)")
         return df
 
+    @staticmethod
+    def _deduplicate_by_industry(df):
+        if df is None or len(df) == 0 or "行业" not in df.columns:
+            return df
+        before = len(df)
+        deduped = df.drop_duplicates(subset=["行业"], keep="first").copy()
+        removed = before - len(deduped)
+        if removed > 0:
+            duplicated = df.loc[df["行业"].duplicated(keep=False), "行业"].dropna().astype(str).unique().tolist()
+            logger.warning(f"Removed {removed} duplicate industry rows: {duplicated}")
+        return deduped
+
     def fetch_concept_fund_flow(self, date_str=None):
         if date_str is None:
             date_str = self.get_latest_trading_day().strftime("%Y-%m-%d")
 
         logger.info(f"Fetching concept fund flow: stock_fund_flow_concept")
         df = self._retry_call(ak.stock_fund_flow_concept)
+        df = self._deduplicate_by_industry(df)
 
         out_file = self._save_realtime_snapshot(df, date_str, "fund_flow_concept.csv")
         logger.info(f"Concept fund flow saved: {out_file} ({len(df)} rows)")
